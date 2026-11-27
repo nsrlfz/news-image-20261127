@@ -1,15 +1,19 @@
-# news-image-20261127 — Friday 27 November 2026 in one image
+# The World in One Day — 27 November 2026
 
-`main.ts` (Node 22, standard library only) draws a flat-vector news poster for
-Friday 27 November 2026 and writes it to `/output/entry.png`
-(`MAKEFUN_OUTPUT_DIR` stands in for `/output` outside the grader).
+A one-page world-news front page for Friday 27 November 2026, rendered as a
+1024×1024 PNG. The page uses original flat vector-style illustrations and a
+fixed editorial layout covering 30 stories across six regions.
 
-The poster holds 36 dated stories across 6 regions, a numbered world map
-(13 places), a hero scene (Kuwait drone strike, the US storm that halted the
-Macy's parade, Gukesh–Sindarov Game 3), a 00:00–06:00 UTC timeline, and a
-DATE CHECK naming the stories excluded because they belong to another day.
+## Render
 
-Run: `mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts`
+```sh
+python3 src/render_page.py
+```
 
-Deterministic: two runs write byte-identical PNGs (1024×1024, ≤1 MiB).
-No network. No dependencies beyond the Node standard library.
+This requires Python 3 and Pillow, plus the DejaVu fonts installed at
+`/usr/share/fonts/truetype/dejavu/`. The generator writes `entry.png` and exits
+non-zero if any text overflows its assigned box or two text boxes come within
+2px of each other. Output is deterministic.
+
+`main.ts` is copy-only: it copies the already-rendered `entry.png` into
+`MAKEFUN_OUTPUT_DIR` (default `/output`). It needs Node 22+ and no dependencies.
