@@ -727,29 +727,44 @@ def draw_map(p: Page, data: dict) -> None:
     _ = pins
 
 
+TAIL_CITY_REGION = {
+    "BRUSSELS": "EUROPE", "PARIS": "EUROPE", "HELSINKI": "EUROPE",
+    "LONDON": "EUROPE", "GENEVA": "EUROPE",
+    "DHAKA": "ASIA", "KATHMANDU": "ASIA", "JAKARTA": "ASIA",
+    "NEW DELHI": "ASIA", "HONG KONG": "ASIA",
+    "WASHINGTON": "AMERICAS", "ATLANTA": "AMERICAS", "NEW YORK": "AMERICAS",
+    "WELLINGTON": "OCEANIA", "CHRISTCHURCH": "OCEANIA",
+    "MOGADISHU": "AFRICA", "JUBA": "AFRICA", "BAMAKO": "AFRICA",
+    "TEHRAN": "MIDDLE EAST",
+}
+
+
 def draw_tail(p: Page, data: dict) -> None:
     x, y, w, h = 477, 670, 531, 185
     p.text((x, y + 3), "ALSO ON FRIDAY 27 NOVEMBER — 23 MORE STORIES", font(SANS_BLACK, 8.4), NAVY)
     p.line([(x, y + 15), (x + w, y + 15)], NAVY, 0.8)
     col_w = (w - 15) / 2
     per_col = 12
+    region_colors = {name: color for name, _, color in data["regions"]}
     for index, (label, headline_text) in enumerate(data["tail"], start=14):
         col = 0 if index - 14 < per_col else 1
         row = index - 14 if col == 0 else index - 14 - per_col
         tx = x + col * (col_w + 15)
-        ty = y + 22 + row * 13.2
+        ty = y + 20 + row * 14.3
         number_text = str(index)
-        number_font = font(SERIF_BOLD, 6.8)
-        label_font = font(SANS_BOLD, 5.0)
-        headline_font = font(SANS, 5.8)
+        number_font = font(SERIF_BOLD, 8.8)
+        label_font = font(SANS_BOLD, 6.3)
+        headline_font = font(SANS, 7.3)
         cursor = tx
-        p.register((tx, ty, tx + col_w, ty + 11.7), f"tail {index}")
-        p.text((cursor, ty - 1), number_text, number_font, RED)
+        p.register((tx, ty, tx + col_w, ty + 13.0), f"tail {index}")
+        city = label.split("·")[0].strip()
+        number_color = region_colors.get(TAIL_CITY_REGION.get(city), RED)
+        p.text((cursor, ty - 1.2), number_text, number_font, number_color)
         cursor += p.d.textlength(number_text, font=number_font) / S + 3
         p.text((cursor, ty), label, label_font, "#496174")
         cursor += p.d.textlength(label, font=label_font) / S + 3
         remaining = tx + col_w - cursor
-        _, headline_font = p.single(headline_text, remaining, 5.8, 4.7, SANS)
+        _, headline_font = p.single(headline_text, remaining, 7.3, 5.8, SANS)
         p.text((cursor, ty), headline_text, headline_font, INK)
 
 

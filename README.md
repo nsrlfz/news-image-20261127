@@ -16,8 +16,8 @@ the pre-rendered `entry.png` using Node's standard library.
 
 - 36 stories, 7 regions, all dated or first reported on 27 November 2026.
 - 3 equal heroes, 10-card grid, 23-item two-column tail, numbered map pins.
-- `entry.png`: 1024×1024 RGB, 553,835 byte.
-- SHA-256: `71b3721a39ded9c99c96e53e31dfdb3794c24161549370f29dc87cc18ac4d3c1`.
+- `entry.png`: 1024×1024 RGB, 581,367 byte.
+- SHA-256: `60a67f707eeebedc4b93073de8485a4534bec4d03a8c5a59f9ffa3bc76a8160b`.
 - Three consecutive renders are byte-identical.
 
 ## Changes from v2
