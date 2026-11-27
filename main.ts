@@ -1,9 +1,9 @@
 import { copyFileSync, mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+const root = dirname(fileURLToPath(import.meta.url));
+const outputDirectory = resolve(process.env.MAKEFUN_OUTPUT_DIR ?? "./out");
 
-mkdirSync(out, { recursive: true });
-copyFileSync(join(here, "entry.png"), join(out, "entry.png"));
+mkdirSync(outputDirectory, { recursive: true });
+copyFileSync(join(root, "entry.png"), join(outputDirectory, "entry.png"));
