@@ -1,804 +1,827 @@
 #!/usr/bin/env python3
-"""Deterministic 1024 px editorial page for the 27 November 2026 archive."""
-
 from __future__ import annotations
 
-import hashlib
 import json
+import math
+import sys
+from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "entry.png"
+S = 2
 W = H = 1024
 
-PAPER = "#f7f1e7"
-INK = "#17212b"
-RED = "#c52b2b"
-DEEP_RED = "#942021"
-MUTED = "#5a6065"
-RULE = "#263039"
-FONT_DIR = Path("/usr/share/fonts/truetype/dejavu")
-FONT_FILES = {
-    "regular": FONT_DIR / "DejaVuSans.ttf",
-    "bold": FONT_DIR / "DejaVuSans-Bold.ttf",
-    "serif": FONT_DIR / "DejaVuSerif-Bold.ttf",
-    "serif_regular": FONT_DIR / "DejaVuSerif.ttf",
-    "mono": FONT_DIR / "DejaVuSansMono.ttf",
+CREAM = "#F8F1E2"
+PAPER = "#FFFDF8"
+INK = "#17202A"
+NAVY = "#15233E"
+DEEP = "#101B30"
+RED = "#A72C31"
+BRIGHT_RED = "#D84242"
+MUTED = "#615B51"
+RULE = "#9D978B"
+PALE_BLUE = "#DCEAF1"
+
+SERIF_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
+SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"
+SERIF_ITALIC = "/usr/share/fonts/truetype/liberation/LiberationSerif-Italic.ttf"
+SANS = "/usr/share/fonts/truetype/noto/NotoSans-Condensed.ttf"
+SANS_BOLD = "/usr/share/fonts/truetype/noto/NotoSans-CondensedBold.ttf"
+SANS_BLACK = "/usr/share/fonts/truetype/noto/NotoSans-CondensedBlack.ttf"
+
+
+def sx(value: float) -> int:
+    return int(round(value * S))
+
+
+def box(rect: tuple[float, float, float, float]) -> tuple[int, int, int, int]:
+    return tuple(sx(v) for v in rect)  # type: ignore[return-value]
+
+
+@lru_cache(maxsize=None)
+def font(path: str, size: float) -> ImageFont.FreeTypeFont:
+    return ImageFont.truetype(path, sx(size))
+
+
+class Page:
+    def __init__(self) -> None:
+        self.img = Image.new("RGB", (W * S, H * S), CREAM)
+        self.d = ImageDraw.Draw(self.img)
+        self.text_boxes: list[tuple[tuple[int, int, int, int], str]] = []
+
+    def rect(
+        self,
+        rect: tuple[float, float, float, float],
+        fill: str | None = None,
+        outline: str | None = None,
+        width: float = 1,
+    ) -> None:
+        self.d.rectangle(box(rect), fill=fill, outline=outline, width=sx(width))
+
+    def rounded(
+        self,
+        rect: tuple[float, float, float, float],
+        radius: float,
+        fill: str | None = None,
+        outline: str | None = None,
+        width: float = 1,
+    ) -> None:
+        self.d.rounded_rectangle(
+            box(rect), radius=sx(radius), fill=fill, outline=outline, width=sx(width)
+        )
+
+    def line(
+        self,
+        points: list[tuple[float, float]],
+        fill: str,
+        width: float = 1,
+    ) -> None:
+        self.d.line([(sx(x), sx(y)) for x, y in points], fill=fill, width=sx(width))
+
+    def polygon(
+        self,
+        points: list[tuple[float, float]],
+        fill: str | None = None,
+        outline: str | None = None,
+        width: float = 1,
+    ) -> None:
+        self.d.polygon(
+            [(sx(x), sx(y)) for x, y in points],
+            fill=fill,
+            outline=outline,
+            width=sx(width),
+        )
+
+    def ellipse(
+        self,
+        rect: tuple[float, float, float, float],
+        fill: str | None = None,
+        outline: str | None = None,
+        width: float = 1,
+    ) -> None:
+        self.d.ellipse(box(rect), fill=fill, outline=outline, width=sx(width))
+
+    def text(
+        self,
+        pos: tuple[float, float],
+        text: str,
+        f: ImageFont.FreeTypeFont,
+        fill: str,
+        anchor: str | None = None,
+    ) -> None:
+        self.d.text((sx(pos[0]), sx(pos[1])), text, font=f, fill=fill, anchor=anchor)
+
+    def register(self, rect: tuple[float, float, float, float], label: str) -> None:
+        r = box(rect)
+        for other, other_label in self.text_boxes:
+            if r[0] < other[2] and r[2] > other[0] and r[1] < other[3] and r[3] > other[1]:
+                raise AssertionError(f"text collision: {label!r} with {other_label!r}: {r} / {other}")
+        self.text_boxes.append((r, label))
+
+    def wrap(self, text: str, f: ImageFont.FreeTypeFont, max_width: float) -> list[str]:
+        words = text.split()
+        lines: list[str] = []
+        current = ""
+        for word in words:
+            trial = f"{current} {word}".strip()
+            if not current or self.d.textlength(trial, font=f) <= sx(max_width):
+                current = trial
+            else:
+                lines.append(current)
+                current = word
+        if current:
+            lines.append(current)
+        return lines
+
+    def fit(
+        self,
+        text: str,
+        max_width: float,
+        start: float,
+        minimum: float,
+        max_lines: int,
+        font_path: str = SANS,
+    ) -> tuple[float, ImageFont.FreeTypeFont, list[str]]:
+        size = start
+        while size >= minimum:
+            f = font(font_path, size)
+            lines = self.wrap(text, f, max_width)
+            if len(lines) <= max_lines and all(
+                self.d.textlength(line, font=f) <= sx(max_width) for line in lines
+            ):
+                return size, f, lines
+            size -= 0.4
+        f = font(font_path, minimum)
+        return minimum, f, self.wrap(text, f, max_width)
+
+    def single(
+        self,
+        text: str,
+        max_width: float,
+        start: float,
+        minimum: float,
+        font_path: str = SANS,
+    ) -> tuple[float, ImageFont.FreeTypeFont]:
+        size = start
+        while size >= minimum:
+            f = font(font_path, size)
+            if self.d.textlength(text, font=f) <= sx(max_width):
+                return size, f
+            size -= 0.3
+        return minimum, font(font_path, minimum)
+
+    def paragraph(
+        self,
+        rect: tuple[float, float, float, float],
+        text: str,
+        *,
+        start: float,
+        minimum: float,
+        max_lines: int,
+        font_path: str = SERIF,
+        color: str = INK,
+        line_gap: float = 1.08,
+        label: str = "paragraph",
+        align: str = "left",
+    ) -> float:
+        x1, y1, x2, y2 = rect
+        max_width = x2 - x1
+        max_height = y2 - y1
+        size, f, lines = self.fit(text, max_width, start, minimum, max_lines, font_path)
+        line_height = size * line_gap
+        total_height = line_height * len(lines)
+        while total_height > max_height and size > minimum:
+            size -= 0.3
+            f = font(font_path, size)
+            lines = self.wrap(text, f, max_width)
+            line_height = size * line_gap
+            total_height = line_height * len(lines)
+        if total_height > max_height:
+            raise AssertionError(f"paragraph overflow in {label}: {total_height:.1f} > {max_height}")
+        self.register((x1, y1, x2, min(y2, y1 + total_height)), label)
+        for index, line in enumerate(lines):
+            y = y1 + index * line_height
+            if align == "center":
+                self.text(((x1 + x2) / 2, y), line, f, color, anchor="mt")
+            else:
+                self.text((x1, y), line, f, color)
+        return y1 + total_height
+
+    def save(self, path: Path) -> None:
+        self.img.resize((W, H), Image.Resampling.LANCZOS).save(
+            path, format="PNG", optimize=False, compress_level=9
+        )
+
+
+def art_kuwait(p: Page, r: tuple[float, float, float, float]) -> None:
+    x1, y1, x2, y2 = r
+    w, h = x2 - x1, y2 - y1
+    p.rect(r, "#F09B3E")
+    p.rect((x1, y1 + h * 0.46, x2, y1 + h * 0.72), "#F7C161")
+    p.rect((x1, y1 + h * 0.72, x2, y2), "#C97935")
+    p.ellipse((x1 + w * 0.68, y1 + h * 0.14, x1 + w * 0.84, y1 + h * 0.46), "#FFE3A0")
+    for i in range(6):
+        xx = x1 + 8 + i * (w - 16) / 5
+        p.line([(xx, y1 + h * 0.75), (xx + 5, y1 + h * 0.62), (xx + 10, y1 + h * 0.75)], "#8F4C28", 1)
+    p.rect((x1 + w * 0.10, y1 + h * 0.54, x1 + w * 0.38, y2), "#73513C")
+    p.ellipse((x1 + w * 0.12, y1 + h * 0.30, x1 + w * 0.35, y1 + h * 0.60), "#F6E8C8")
+    p.polygon([(x1 + w * 0.23, y1 + h * 0.30), (x1 + w * 0.17, y1 + h * 0.51), (x1 + w * 0.29, y1 + h * 0.51)], "#B43B31")
+    p.line([(x1 + w * 0.23, y1 + h * 0.51), (x1 + w * 0.23, y2)], "#253C54", 2)
+    p.polygon(
+        [
+            (x1 + w * 0.50, y1 + h * 0.22),
+            (x1 + w * 0.68, y1 + h * 0.17),
+            (x1 + w * 0.72, y1 + h * 0.27),
+            (x1 + w * 0.58, y1 + h * 0.30),
+        ],
+        "#263544",
+    )
+    p.line([(x1 + w * 0.54, y1 + h * 0.28), (x1 + w * 0.57, y1 + h * 0.38)], "#263544", 1)
+    p.polygon(
+        [
+            (x1 + w * 0.73, y1 + h * 0.39),
+            (x1 + w * 0.79, y1 + h * 0.29),
+            (x1 + w * 0.85, y1 + h * 0.39),
+            (x1 + w * 0.82, y1 + h * 0.51),
+            (x1 + w * 0.76, y1 + h * 0.51),
+        ],
+        "#E64A32",
+    )
+    p.polygon(
+        [
+            (x1 + w * 0.79, y1 + h * 0.31),
+            (x1 + w * 0.77, y1 + h * 0.40),
+            (x1 + w * 0.79, y1 + h * 0.47),
+            (x1 + w * 0.81, y1 + h * 0.40),
+        ],
+        "#FFD359",
+    )
+    p.rect((x1 + w * 0.86, y1 + h * 0.54, x1 + w * 0.93, y2), "#425B66")
+
+
+def art_storm(p: Page, r: tuple[float, float, float, float]) -> None:
+    x1, y1, x2, y2 = r
+    w, h = x2 - x1, y2 - y1
+    p.rect(r, "#19395C")
+    p.rect((x1, y1 + h * 0.52, x2, y2), "#0F2540")
+    p.ellipse((x1 + w * 0.05, y1 + h * 0.05, x1 + w * 0.46, y1 + h * 0.35), "#C9D4D8")
+    p.ellipse((x1 + w * 0.20, y1 - h * 0.02, x1 + w * 0.59, y1 + h * 0.31), "#AEBEC6")
+    p.ellipse((x1 + w * 0.49, y1 + h * 0.03, x1 + w * 0.94, y1 + h * 0.36), "#D8E0E2")
+    p.polygon([(x1 + w * 0.57, y1 + h * 0.28), (x1 + w * 0.47, y1 + h * 0.60), (x1 + w * 0.57, y1 + h * 0.58), (x1 + w * 0.49, y1 + h * 0.91), (x1 + w * 0.68, y1 + h * 0.51), (x1 + w * 0.58, y1 + h * 0.53)], "#FFD449")
+    for i in range(14):
+        xx = x1 + 5 + i * w / 14
+        yy = y1 + h * (0.18 + (i % 4) * 0.06)
+        p.line([(xx, yy + h * 0.32), (xx - 3, yy + h * 0.48)], "#8EC5E5", 1)
+    for i, height in enumerate((0.28, 0.38, 0.23, 0.44, 0.31, 0.26, 0.41, 0.34, 0.24, 0.37)):
+        xx = x1 + 3 + i * w / 10
+        bw = w / 10 - 2
+        top = y2 - h * height
+        p.rect((xx, top, xx + bw, y2), "#101D31")
+        for row in range(4):
+            for col in range(2):
+                if (row + col + i) % 3 != 1:
+                    p.rect((xx + 3 + col * 6, top + 4 + row * 7, xx + 6 + col * 6, top + 7 + row * 7), "#FFD977")
+    p.polygon([(x1 + w * 0.08, y1 + h * 0.62), (x1 + w * 0.12, y1 + h * 0.76), (x1 + w * 0.04, y1 + h * 0.76)], "#E54A4A")
+
+
+def art_gaza(p: Page, r: tuple[float, float, float, float]) -> None:
+    x1, y1, x2, y2 = r
+    w, h = x2 - x1, y2 - y1
+    p.rect(r, "#F7D9C4")
+    p.rect((x1, y1 + h * 0.42, x2, y1 + h * 0.72), "#F2C1A6")
+    p.rect((x1, y1 + h * 0.72, x2, y2), "#C98C6D")
+    p.ellipse((x1 + w * 0.03, y1 + h * 0.16, x1 + w * 0.22, y1 + h * 0.57), "#FFF0AE")
+    p.ellipse((x1 + w * 0.58, y1 + h * 0.20, x1 + w * 0.78, y1 + h * 0.46), "#E8A78A")
+    for i, (bx, bh, c) in enumerate(
+        ((0.18, 0.37, "#B66A4A"), (0.31, 0.54, "#D99772"), (0.46, 0.32, "#A85C42"), (0.59, 0.47, "#C57959"), (0.78, 0.38, "#9E563F"))
+    ):
+        xx = x1 + w * bx
+        top = y2 - h * bh
+        p.rect((xx, top, xx + w * 0.12, y2), c)
+        for row in range(3):
+            for col in range(2):
+                p.rect((xx + 4 + col * 8, top + 6 + row * 8, xx + 8 + col * 8, top + 10 + row * 8), "#F5D7A9")
+        if i % 2 == 0:
+            p.rect((xx + 3, top - 3, xx + w * 0.08, top), "#765248")
+    p.line([(x1 + w * 0.38, y2), (x1 + w * 0.38, y1 + h * 0.28)], "#5C4C43", 1)
+    p.ellipse((x1 + w * 0.35, y1 + h * 0.24, x1 + w * 0.41, y1 + h * 0.30), "#5C4C43")
+    p.ellipse((x1 + w * 0.40, y1 + h * 0.16, x1 + w * 0.57, y1 + h * 0.30), "#D8C6BE")
+    p.ellipse((x1 + w * 0.48, y1 + h * 0.10, x1 + w * 0.66, y1 + h * 0.25), "#E5D9D1")
+    p.rect((x1 + w * 0.88, y1 + h * 0.55, x1 + w * 0.91, y1 + h * 0.86), "#565D57")
+
+
+def art_kyiv(p: Page, r: tuple[float, float, float, float]) -> None:
+    x1, y1, x2, y2 = r
+    w, h = x2 - x1, y2 - y1
+    p.rect(r, "#78B7D9")
+    p.rect((x1, y1 + h * 0.50, x2, y2), "#346D91")
+    p.ellipse((x1 + w * 0.68, y1 + h * 0.10, x1 + w * 0.88, y1 + h * 0.44), "#FFDE63")
+    for i, bh in enumerate((0.23, 0.34, 0.18, 0.40, 0.26, 0.31)):
+        xx = x1 + 3 + i * w / 6
+        p.rect((xx, y2 - h * bh, xx + w / 6 - 4, y2), "#1D3B54")
+    p.line([(x1 + w * 0.16, y1 + h * 0.20), (x1 + w * 0.16, y2)], "#3A3531", 2)
+    p.line([(x1 + w * 0.48, y1 + h * 0.20), (x1 + w * 0.48, y2)], "#3A3531", 2)
+    for yy in (0.30, 0.48, 0.66, 0.84):
+        p.line([(x1 + w * 0.16, y1 + h * yy), (x1 + w * 0.48, y1 + h * yy)], "#413C37", 1)
+        p.line([(x1 + w * 0.16, y1 + h * yy), (x1 + w * 0.32, y1 + h * (yy - 0.08))], "#413C37", 1)
+        p.line([(x1 + w * 0.32, y1 + h * (yy - 0.08)), (x1 + w * 0.48, y1 + h * yy)], "#413C37", 1)
+    p.polygon([(x1 + w * 0.34, y1 + h * 0.18), (x1 + w * 0.42, y1 + h * 0.31), (x1 + w * 0.36, y1 + h * 0.29), (x1 + w * 0.39, y1 + h * 0.43), (x1 + w * 0.30, y1 + h * 0.27), (x1 + w * 0.35, y1 + h * 0.28)], "#FFD34E")
+    p.rect((x1, y2 - h * 0.08, x2, y2), "#2C5D7B")
+
+
+def art_tanker(p: Page, r: tuple[float, float, float, float]) -> None:
+    x1, y1, x2, y2 = r
+    w, h = x2 - x1, y2 - y1
+    p.rect(r, "#80C7CE")
+    p.rect((x1, y1 + h * 0.56, x2, y2), "#197B8D")
+    for i in range(6):
+        yy = y1 + h * (0.65 + i * 0.06)
+        p.line([(x1 + 6 + i * 12, yy), (x1 + 34 + i * 18, yy)], "#D6F0ED", 1)
+    p.polygon([(x1 + w * 0.20, y1 + h * 0.52), (x1 + w * 0.77, y1 + h * 0.43), (x1 + w * 0.86, y1 + h * 0.57), (x1 + w * 0.27, y1 + h * 0.67)], "#C54B32")
+    p.polygon([(x1 + w * 0.27, y1 + h * 0.67), (x1 + w * 0.86, y1 + h * 0.57), (x1 + w * 0.84, y1 + h * 0.66), (x1 + w * 0.29, y1 + h * 0.75)], "#253D54")
+    p.rect((x1 + w * 0.58, y1 + h * 0.36, x1 + w * 0.74, y1 + h * 0.44), "#F1E6CF")
+    p.rect((x1 + w * 0.62, y1 + h * 0.40, x1 + w * 0.70, y1 + h * 0.44), "#44515B")
+    p.rect((x1 + w * 0.32, y1 + h * 0.56, x1 + w * 0.40, y1 + h * 0.63), "#F3C24E")
+    p.polygon([(x1 + w * 0.08, y1 + h * 0.82), (x1 + w * 0.44, y1 + h * 0.85), (x1 + w * 0.75, y1 + h * 0.79), (x1 + w * 0.35, y1 + h * 0.91)], "#243D38")
+    p.ellipse((x1 + w * 0.13, y1 + h * 0.14, x1 + w * 0.26, y1 + h * 0.27), "#CBD5D4")
+
+
+def art_migration(p: Page, r: tuple[float, float, float, float]) -> None:
+    x1, y1, x2, y2 = r
+    w, h = x2 - x1, y2 - y1
+    p.rect(r, "#CDE3E8")
+    p.rect((x1, y1 + h * 0.48, x1 + w * 0.39, y2), "#F9F5E7")
+    p.rect((x1, y1 + h * 0.67, x2, y2), "#246C91")
+    p.polygon([(x1 + w * 0.38, y1 + h * 0.47), (x1 + w * 0.43, y1 + h * 0.30), (x1 + w * 0.47, y1 + h * 0.34), (x1 + w * 0.52, y1 + h * 0.19), (x1 + w * 0.57, y1 + h * 0.31), (x1 + w * 0.62, y1 + h * 0.28), (x1 + w * 0.67, y1 + h * 0.48)], "#F5EDD8")
+    p.polygon([(x1 + w * 0.54, y1 + h * 0.78), (x1 + w * 0.76, y1 + h * 0.78), (x1 + w * 0.70, y1 + h * 0.88), (x1 + w * 0.59, y1 + h * 0.88)], "#B83E35")
+    p.line([(x1 + w * 0.64, y1 + h * 0.78), (x1 + w * 0.64, y1 + h * 0.58)], "#493F36", 1)
+    p.polygon([(x1 + w * 0.64, y1 + h * 0.58), (x1 + w * 0.76, y1 + h * 0.64), (x1 + w * 0.64, y1 + h * 0.68)], "#D8A237")
+    p.polygon([(x1 + w * 0.81, y1 + h * 0.20), (x1 + w * 0.92, y1 + h * 0.40), (x1 + w * 0.84, y1 + h * 0.39), (x1 + w * 0.84, y1 + h * 0.63), (x1 + w * 0.78, y1 + h * 0.63), (x1 + w * 0.78, y1 + h * 0.39), (x1 + w * 0.70, y1 + h * 0.40)], "#A92C31")
+    for i in range(5):
+        p.line([(x1 + 8 + i * 17, y1 + h * 0.72), (x1 + 18 + i * 17, y1 + h * 0.72)], "#9BD5DC", 1)
+
+
+def art_court(p: Page, r: tuple[float, float, float, float]) -> None:
+    x1, y1, x2, y2 = r
+    w, h = x2 - x1, y2 - y1
+    p.rect(r, "#F4DFC2")
+    p.rect((x1, y2 - h * 0.14, x2, y2), "#C9A57F")
+    p.rect((x1 + w * 0.16, y1 + h * 0.19, x1 + w * 0.84, y1 + h * 0.34), "#D5B893")
+    p.polygon([(x1 + w * 0.10, y1 + h * 0.34), (x1 + w * 0.50, y1 + h * 0.11), (x1 + w * 0.90, y1 + h * 0.34)], "#B64B3C")
+    for i in range(5):
+        xx = x1 + w * (0.20 + i * 0.15)
+        p.rect((xx, y1 + h * 0.36, xx + w * 0.08, y1 + h * 0.80), "#7B6B5B")
+    p.rect((x1 + w * 0.14, y1 + h * 0.78, x1 + w * 0.86, y2 - h * 0.08), "#D5B893")
+    p.line([(x1 + w * 0.59, y1 + h * 0.55), (x1 + w * 0.59, y1 + h * 0.72)], "#25384A", 1)
+    p.line([(x1 + w * 0.51, y1 + h * 0.60), (x1 + w * 0.67, y1 + h * 0.60)], "#25384A", 1)
+    p.ellipse((x1 + w * 0.49, y1 + h * 0.62, x1 + w * 0.53, y1 + h * 0.66), "#25384A")
+    p.ellipse((x1 + w * 0.65, y1 + h * 0.62, x1 + w * 0.69, y1 + h * 0.66), "#25384A")
+
+
+def art_vigil(p: Page, r: tuple[float, float, float, float]) -> None:
+    x1, y1, x2, y2 = r
+    w, h = x2 - x1, y2 - y1
+    p.rect(r, "#263C5A")
+    p.rect((x1, y1 + h * 0.55, x2, y2), "#17283D")
+    p.ellipse((x1 + w * 0.70, y1 + h * 0.12, x1 + w * 0.82, y1 + h * 0.27), "#F5D98E")
+    for i, (bx, bh) in enumerate(((0.12, 0.57), (0.28, 0.72), (0.48, 0.49), (0.63, 0.66), (0.80, 0.55))):
+        xx = x1 + w * bx
+        top = y2 - h * bh
+        p.rect((xx, top, xx + w * 0.14, y2 - h * 0.10), "#CAB68F")
+        for row in range(4):
+            for col in range(3):
+                p.rect((xx + 3 + col * 5, top + 5 + row * 6, xx + 5 + col * 5, top + 7 + row * 6), "#5B4D3F")
+    p.rect((x1, y2 - h * 0.10, x2, y2), "#3A4C42")
+    for i in range(11):
+        xx = x1 + 8 + i * w / 11
+        p.line([(xx, y2 - h * 0.08), (xx, y2 - h * 0.02)], "#D4D0B9", 1)
+        p.ellipse((xx - 2, y2 - h * 0.11, xx + 2, y2 - h * 0.07), "#F2E6CF" if i % 3 else "#CE4B43")
+
+
+def art_tube(p: Page, r: tuple[float, float, float, float]) -> None:
+    x1, y1, x2, y2 = r
+    w, h = x2 - x1, y2 - y1
+    p.rect(r, "#223A54")
+    p.polygon([(x1, y1), (x1 + w * 0.42, y1), (x1 + w * 0.31, y2), (x1, y2)], "#182A40")
+    p.rect((x1, y2 - h * 0.18, x2, y2), "#867564")
+    p.rect((x1 + w * 0.18, y1 + h * 0.24, x1 + w * 0.88, y1 + h * 0.76), "#B83B35")
+    p.rect((x1 + w * 0.22, y1 + h * 0.31, x1 + w * 0.84, y1 + h * 0.49), "#F2E8D4")
+    p.rect((x1 + w * 0.26, y1 + h * 0.35, x1 + w * 0.43, y1 + h * 0.45), "#86B8CC")
+    p.rect((x1 + w * 0.63, y1 + h * 0.35, x1 + w * 0.80, y1 + h * 0.45), "#86B8CC")
+    p.ellipse((x1 + w * 0.31, y1 + h * 0.57, x1 + w * 0.39, y1 + h * 0.73), "#213244")
+    p.ellipse((x1 + w * 0.67, y1 + h * 0.57, x1 + w * 0.75, y1 + h * 0.73), "#213244")
+    p.ellipse((x1 + w * 0.54, y1 + h * 0.02, x1 + w * 0.68, y1 + h * 0.16), "#D9D7CC")
+    p.rect((x1 + w * 0.56, y1 + h * 0.055, x1 + w * 0.66, y1 + h * 0.085), "#C63D3D")
+    p.rect((x1 + w * 0.585, y1 + h * 0.02, x1 + w * 0.635, y1 + h * 0.16), "#C63D3D")
+    for i in range(5):
+        xx = x1 + 18 + i * 30
+        p.ellipse((xx, y2 - h * 0.20, xx + 5, y2 - h * 0.10), "#2F3038")
+
+
+def art_mali(p: Page, r: tuple[float, float, float, float]) -> None:
+    x1, y1, x2, y2 = r
+    w, h = x2 - x1, y2 - y1
+    p.rect(r, "#E8B86B")
+    p.rect((x1, y1 + h * 0.68, x2, y2), "#C98A42")
+    p.polygon([(x1 + w * 0.10, y2), (x1 + w * 0.30, y1 + h * 0.41), (x1 + w * 0.46, y2)], "#8E5E33")
+    p.polygon([(x1 + w * 0.28, y2), (x1 + w * 0.52, y1 + h * 0.51), (x1 + w * 0.70, y2)], "#A8723E")
+    p.line([(x1 + w * 0.78, y1 + h * 0.22), (x1 + w * 0.78, y2)], "#57402E", 1)
+    p.rect((x1 + w * 0.78, y1 + h * 0.22, x1 + w * 0.94, y1 + h * 0.40), "#F3EEE2")
+    p.rect((x1 + w * 0.78, y1 + h * 0.40, x1 + w * 0.94, y1 + h * 0.52), "#2E5C9A")
+    p.rect((x1 + w * 0.78, y1 + h * 0.52, x1 + w * 0.94, y1 + h * 0.64), "#C43B36")
+    p.ellipse((x1 + w * 0.19, y1 + h * 0.44, x1 + w * 0.27, y1 + h * 0.57), "#394046")
+    p.rect((x1 + w * 0.17, y1 + h * 0.55, x1 + w * 0.29, y1 + h * 0.81), "#56634A")
+    p.line([(x1 + w * 0.22, y1 + h * 0.62), (x1 + w * 0.12, y1 + h * 0.79)], "#394046", 1)
+    p.line([(x1 + w * 0.42, y1 + h * 0.66), (x1 + w * 0.49, y1 + h * 0.52)], "#2F3338", 2)
+    p.polygon([(x1 + w * 0.37, y1 + h * 0.41), (x1 + w * 0.47, y1 + h * 0.57), (x1 + w * 0.39, y1 + h * 0.56)], "#2F3338")
+
+
+def art_berlin(p: Page, r: tuple[float, float, float, float]) -> None:
+    x1, y1, x2, y2 = r
+    w, h = x2 - x1, y2 - y1
+    p.rect(r, "#E9DDBF")
+    p.rect((x1, y2 - h * 0.16, x2, y2), "#B8A27D")
+    p.rect((x1 + w * 0.11, y1 + h * 0.35, x1 + w * 0.89, y1 + h * 0.45), "#283D53")
+    for i in range(6):
+        xx = x1 + w * (0.18 + i * 0.11)
+        p.rect((xx, y1 + h * 0.44, xx + w * 0.065, y1 + h * 0.84), "#D7C6A3")
+    p.rect((x1 + w * 0.10, y1 + h * 0.82, x1 + w * 0.90, y2 - h * 0.06), "#D7C6A3")
+    p.rect((x1 + w * 0.42, y1 + h * 0.22, x1 + w * 0.58, y1 + h * 0.36), "#385D68")
+    p.polygon([(x1 + w * 0.42, y1 + h * 0.22), (x1 + w * 0.50, y1 + h * 0.06), (x1 + w * 0.58, y1 + h * 0.22)], "#385D68")
+    p.polygon([(x1 + w * 0.50, y1 + h * 0.07), (x1 + w * 0.53, y1 + h * 0.14), (x1 + w * 0.47, y1 + h * 0.14)], "#F4D06A")
+    p.polygon([(x1 + w * 0.50, y1 + h * 0.17), (x1 + w * 0.53, y1 + h * 0.10), (x1 + w * 0.47, y1 + h * 0.10)], "#F4D06A")
+
+
+def art_chess(p: Page, r: tuple[float, float, float, float]) -> None:
+    x1, y1, x2, y2 = r
+    w, h = x2 - x1, y2 - y1
+    p.rect(r, "#E9DDC5")
+    p.rect((x1 + w * 0.12, y1 + h * 0.19, x1 + w * 0.88, y1 + h * 0.88), "#C4A97E")
+    cell_w = w * 0.76 / 6
+    cell_h = h * 0.69 / 4
+    for row in range(4):
+        for col in range(6):
+            if (row + col) % 2 == 0:
+                p.rect((x1 + w * 0.12 + col * cell_w, y1 + h * 0.19 + row * cell_h, x1 + w * 0.12 + (col + 1) * cell_w, y1 + h * 0.19 + (row + 1) * cell_h), "#715A3D")
+    p.ellipse((x1 + w * 0.32, y1 + h * 0.40, x1 + w * 0.43, y1 + h * 0.56), "#1F6D66")
+    p.rect((x1 + w * 0.34, y1 + h * 0.55, x1 + w * 0.41, y1 + h * 0.70), "#1F6D66")
+    p.ellipse((x1 + w * 0.33, y1 + h * 0.68, x1 + w * 0.42, y1 + h * 0.73), "#1F6D66")
+    p.ellipse((x1 + w * 0.57, y1 + h * 0.48, x1 + w * 0.67, y1 + h * 0.63), "#B0443D")
+    p.rect((x1 + w * 0.59, y1 + h * 0.62, x1 + w * 0.65, y1 + h * 0.74), "#B0443D")
+    p.ellipse((x1 + w * 0.58, y1 + h * 0.72, x1 + w * 0.66, y1 + h * 0.77), "#B0443D")
+    p.rect((x1 + w * 0.68, y1 + h * 0.05, x1 + w * 0.91, y1 + h * 0.17), "#273D4C")
+    p.text((x1 + w * 0.795, y1 + h * 0.06), "1:31", font(font_path := SANS_BOLD, 7.5), "#F7EBD4", anchor="mt")
+
+
+def art_shopping(p: Page, r: tuple[float, float, float, float]) -> None:
+    x1, y1, x2, y2 = r
+    w, h = x2 - x1, y2 - y1
+    p.rect(r, "#B63B36")
+    p.rect((x1, y1 + h * 0.62, x2, y2), "#8E2928")
+    p.rect((x1 + w * 0.08, y1 + h * 0.39, x1 + w * 0.59, y1 + h * 0.83), "#F4E5C8")
+    for i in range(5):
+        xx = x1 + w * (0.08 + i * 0.102)
+        p.polygon([(xx, y1 + h * 0.39), (xx + w * 0.102, y1 + h * 0.39), (xx + w * 0.088, y1 + h * 0.53), (xx + w * 0.014, y1 + h * 0.53)], "#F8F2DF" if i % 2 else "#E6B248")
+    p.rect((x1 + w * 0.14, y1 + h * 0.57, x1 + w * 0.53, y1 + h * 0.82), "#E8C77A")
+    p.rect((x1 + w * 0.15, y1 + h * 0.68, x1 + w * 0.52, y1 + h * 0.72), "#B23B36")
+    p.rect((x1 + w * 0.18, y1 + h * 0.61, x1 + w * 0.31, y1 + h * 0.67), "#7D3831")
+    p.rect((x1 + w * 0.35, y1 + h * 0.61, x1 + w * 0.48, y1 + h * 0.67), "#336C65")
+    p.rect((x1 + w * 0.69, y1 + h * 0.32, x1 + w * 0.90, y1 + h * 0.54), "#F7E4B0")
+    p.text((x1 + w * 0.795, y1 + h * 0.35), "50%", font(SANS_BLACK, 17), "#A62E30", anchor="mt")
+    p.line([(x1 + w * 0.73, y1 + h * 0.47), (x1 + w * 0.86, y1 + h * 0.35)], "#A62E30", 1)
+
+
+ART = {
+    "kuwait": art_kuwait,
+    "storm": art_storm,
+    "gaza": art_gaza,
+    "kyiv": art_kyiv,
+    "tanker": art_tanker,
+    "migration": art_migration,
+    "court": art_court,
+    "vigil": art_vigil,
+    "tube": art_tube,
+    "mali": art_mali,
+    "berlin": art_berlin,
+    "chess": art_chess,
+    "shopping": art_shopping,
 }
 
-IMAGE = Image.new("RGB", (W, H), PAPER)
-DRAW = ImageDraw.Draw(IMAGE)
-FONTS: dict[tuple[str, int], ImageFont.FreeTypeFont] = {}
-TEXT_RECORDS: list[dict] = []
+
+def draw_masthead(p: Page, data: dict) -> None:
+    p.rect((0, 0, 1024, 28), NAVY)
+    p.text((16, 9), "THE WORLD IN ONE DAY", font(SANS_BLACK, 10.2), "#FFF7E8")
+    p.text((1008, 9), "36 STORIES  ·  7 REGIONS  ·  ONE DAY", font(SANS_BOLD, 8.3), "#FFF7E8", anchor="ra")
+    p.line([(16, 28), (1008, 28)], BRIGHT_RED, 1.3)
+
+    _, f = p.single(data["edition"]["date"], 992, 75, 56, SERIF_BOLD)
+    title = data["edition"]["date"]
+    while p.d.textlength(title, font=f) > sx(992):
+        title = data["edition"]["date"]
+        f = font(SERIF_BOLD, f.size / S - 0.5)
+    p.register((16, 31, 1008, 110), "masthead")
+    p.text((512, 32), title, f, NAVY, anchor="ma")
+    _, deck_f = p.single(data["edition"]["deck"], 966, 14.4, 10.2, SERIF_ITALIC)
+    p.register((22, 113, 1002, 132), "deck")
+    p.text((512, 113), data["edition"]["deck"], deck_f, RED, anchor="ma")
 
 
-def font(size: int, face: str = "regular") -> ImageFont.FreeTypeFont:
-    key = (face, size)
-    if key not in FONTS:
-        FONTS[key] = ImageFont.truetype(str(FONT_FILES[face]), size)
-    return FONTS[key]
+def draw_regions(p: Page, data: dict) -> None:
+    region_font = font(SANS_BOLD, 9.2)
+    widths = []
+    for name, count, _ in data["regions"]:
+        label = f"{name} {count}"
+        widths.append(p.d.textlength(label, font=region_font) / S + 18)
+    total = sum(widths) + 6 * (len(widths) - 1)
+    x = (1024 - total) / 2
+    for (name, count, color), width in zip(data["regions"], widths):
+        p.rounded((x, 137, x + width, 157), 10, color)
+        p.text((x + width / 2, 140.5), f"{name} {count}", region_font, "#FFF9EC", anchor="ma")
+        x += width + 6
+
+    p.rect((0, 163, 1024, 190), DEEP)
+    p.register((12, 169, 1012, 185), "timeline")
+    p.text((16, 172), "THE DAY IN UTC", font(SANS_BLACK, 7.8), "#F0C965")
+    x = 86
+    for index, (time_text, event) in enumerate(data["edition"]["timeline"]):
+        p.text((x, 172), time_text, font(SANS_BLACK, 7.3), "#FFE2A5")
+        p.text((x + 24, 172), event, font(SANS, 7.2), "#F8F1E2")
+        x += 32 + p.d.textlength(event, font=font(SANS, 7.2)) / S
+        if index < 3:
+            p.text((x + 7, 172), "·", font(SANS_BOLD, 8), "#8CA0B4")
+            x += 20
 
 
-def T(
-    x: float,
-    y: float,
-    value: str,
-    face: str,
-    size: int,
-    fill: str,
-    *,
-    anchor: str = "la",
-    track: str,
-) -> tuple[int, int, int, int]:
-    selected = font(size, face)
-    box = DRAW.textbbox((x, y), value, font=selected, anchor=anchor)
-    DRAW.text((x, y), value, font=selected, fill=fill, anchor=anchor)
-    TEXT_RECORDS.append({"track": track, "text": value, "box": box})
-    return box
-
-
-def wrap_text(value: str, selected: ImageFont.FreeTypeFont, max_width: int) -> list[str]:
-    lines: list[str] = []
-    for raw_word in value.split():
-        word = raw_word
-        if DRAW.textlength(word, font=selected) > max_width:
-            chunk = ""
-            for char in word:
-                candidate = chunk + char
-                if chunk and DRAW.textlength(candidate, font=selected) > max_width:
-                    lines.append(chunk)
-                    chunk = char
-                else:
-                    chunk = candidate
-            if chunk:
-                lines.append(chunk)
-            continue
-        if not lines:
-            lines.append(word)
-        elif DRAW.textlength(lines[-1] + " " + word, font=selected) <= max_width:
-            lines[-1] += " " + word
-        else:
-            lines.append(word)
-    return lines[:1] if lines and not lines[0] else lines
-
-
-def fit_paragraph(
-    value: str,
-    max_width: int,
-    max_height: int,
-    max_lines: int,
-    start_size: int,
-    min_size: int,
-    face: str,
-    line_ratio: float,
-) -> tuple[ImageFont.FreeTypeFont, list[str], float]:
-    for size in range(start_size, min_size - 1, -1):
-        selected = font(size, face)
-        lines = wrap_text(value, selected, max_width)
-        line_height = size * line_ratio
-        if lines and len(lines) <= max_lines and len(lines) * line_height <= max_height:
-            return selected, lines, line_height
-    raise RuntimeError(f"Text does not fit: {value!r}")
-
-
-def paragraph(
-    x: int,
-    y: int,
-    value: str,
-    max_width: int,
-    max_height: int,
-    max_lines: int,
-    start_size: int,
-    min_size: int,
-    face: str,
-    fill: str,
-    *,
-    track: str,
-    line_ratio: float = 1.16,
-) -> tuple[int, int]:
-    selected, lines, line_height = fit_paragraph(
-        value, max_width, max_height, max_lines, start_size, min_size, face, line_ratio
+def draw_hero(p: Page, hero: dict, x: int, y: int, w: int, h: int) -> None:
+    p.rect((x, y, x + w, y + h), PAPER, "#2C3540", 0.8)
+    art_h = 91
+    art_box = (x + 1, y + 1, x + w - 1, y + art_h)
+    ART[hero["art"]](p, art_box)
+    p.rect(art_box, outline="#2C3540", width=0.8)
+    p.rounded((x + 6, y + 6, x + 23, y + 23), 9, RED)
+    p.text((x + 14.5, y + 7.5), str(hero["no"]), font(SANS_BLACK, 10.5), "#FFF8E8", anchor="ma")
+    p.text((x + 6, y + 97), hero["kicker"], font(SANS_BOLD, 6.7), RED)
+    p.paragraph(
+        (x + 6, y + 106, x + w - 6, y + 170),
+        hero["headline"],
+        start=19,
+        minimum=14.2,
+        max_lines=3,
+        font_path=SERIF_BOLD,
+        color=INK,
+        line_gap=1.05,
+        label=f"hero {hero['no']} headline",
     )
-    cursor = y
-    for index, line in enumerate(lines):
-        T(x, cursor, line, face, selected.size, fill, track=f"{track}#{index}")
-        cursor += line_height
-    bottom = int(cursor - line_height + selected.getbbox("Hg")[3])
-    return int(cursor), bottom
+    p.paragraph(
+        (x + 6, y + 172, x + w - 6, y + 202),
+        hero["deck"],
+        start=10.3,
+        minimum=8.6,
+        max_lines=2,
+        font_path=SERIF,
+        color="#3E3A34",
+        line_gap=1.12,
+        label=f"hero {hero['no']} deck",
+    )
+    p.text((x + 6, y + 214), hero["source"], font(SANS, 6.2), MUTED)
+    status_color = "#D69A36" if hero["status"] == "REPORTED" else "#D43D3D"
+    pill_w = p.d.textlength(hero["status"], font=font(SANS_BLACK, 6.2)) / S + 10
+    status_x = x + w - 6 - pill_w
+    p.rounded((status_x, y + 211, status_x + pill_w, y + 223), 6, status_color)
+    p.text((status_x + pill_w / 2, y + 213), hero["status"], font(SANS_BLACK, 6.2), "#FFF9EB", anchor="ma")
 
 
-def fit_single(
-    value: str, max_width: int, start_size: int, min_size: int, face: str
-) -> tuple[ImageFont.FreeTypeFont, str]:
-    for size in range(start_size, min_size - 1, -1):
-        if DRAW.textlength(value, font=font(size, face)) <= max_width:
-            return font(size, face), value
-    raise RuntimeError(f"Single line does not fit: {value!r}")
-
-
-def single(
-    x: int,
-    y: int,
-    value: str,
-    max_width: int,
-    start_size: int,
-    min_size: int,
-    face: str,
-    fill: str,
-    *,
-    track: str,
-    anchor: str = "la",
-) -> tuple[int, int, int, int]:
-    selected, fitted = fit_single(value, max_width, start_size, min_size, face)
-    return T(x, y, fitted, face, selected.size, fill, anchor=anchor, track=track)
-
-
-def check_group(start: int, label: str) -> None:
-    group = TEXT_RECORDS[start:]
-    for index, first in enumerate(group):
-        for second in group[index + 1 :]:
-            if first["track"] == second["track"]:
-                continue
-            a = first["box"]
-            b = second["box"]
-            overlap_x = min(a[2], b[2]) - max(a[0], b[0])
-            overlap_y = min(a[3], b[3]) - max(a[1], b[1])
-            if overlap_x > 0 and overlap_y > 0:
-                raise RuntimeError(
-                    f"Text collision in {label}: {first['text']!r} {a} / {second['text']!r} {b}"
-                )
-    for record in group:
-        box = record["box"]
-        if box[0] < 0 or box[1] < 0 or box[2] > W or box[3] > H:
-            raise RuntimeError(f"Text outside canvas in {label}: {record}")
-
-
-def rounded_panel(box: tuple[int, int, int, int], fill: str, outline: str, radius: int = 3, width: int = 2) -> None:
-    DRAW.rounded_rectangle(box, radius=radius, fill=fill, outline=outline, width=width)
-
-
-def circle_icon(center: tuple[int, int], icon: str, color: str, radius: int = 10) -> None:
-    cx, cy = center
-    DRAW.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill="#213b54", outline="#587289", width=1)
-    if icon == "bolt":
-        DRAW.polygon(
-            [(cx + 2, cy - 7), (cx - 5, cy + 1), (cx, cy + 1), (cx - 2, cy + 8), (cx + 6, cy - 2), (cx + 1, cy - 2)],
-            fill="#ffe46a",
+def draw_numbers(p: Page, data: dict, x: int, y: int, w: int, h: int) -> None:
+    p.rect((x, y, x + w, y + h), DEEP)
+    p.rect((x, y, x + w, y + 3), BRIGHT_RED)
+    p.text((x + 12, y + 10), "THE DAY IN NUMBERS", font(SANS_BLACK, 10.8), "#FFF6E4")
+    p.text((x + 12, y + 25), "SIX FIGURES FROM THE FRIDAY FILE", font(SANS_BOLD, 5.5), "#BFD0DD")
+    p.line([(x + 12, y + 35), (x + w - 12, y + 35)], "#52657B", 0.7)
+    step = (h - 40) / 6
+    for index, (number, caption) in enumerate(data["numbers"]):
+        top = y + 39 + index * step
+        number_font = font(SERIF_BOLD, 18.5)
+        p.text((x + 12, top), number, number_font, "#FFF5DC")
+        p.paragraph(
+            (x + 12, top + 22, x + w - 12, top + step - 2),
+            caption,
+            start=6.2,
+            minimum=4.9,
+            max_lines=1,
+            color="#E3EAF0",
+            line_gap=1.0,
+            label=f"number {index + 1}",
         )
-    elif icon == "cross":
-        DRAW.rectangle((cx - 1, cy - 6, cx + 1, cy + 6), fill=color)
-        DRAW.rectangle((cx - 6, cy - 1, cx + 6, cy + 1), fill=color)
-    elif icon == "drop":
-        DRAW.polygon([(cx, cy - 7), (cx - 5, cy + 2), (cx - 3, cy + 6), (cx, cy + 7), (cx + 3, cy + 6), (cx + 5, cy + 2)], fill=color)
-        DRAW.ellipse((cx - 4, cy, cx + 4, cy + 7), fill=color)
-    elif icon == "euro":
-        DRAW.arc((cx - 6, cy - 7, cx + 6, cy + 7), 35, 325, fill=color, width=2)
-        DRAW.line((cx - 7, cy - 2, cx + 4, cy - 2), fill=color, width=2)
-        DRAW.line((cx - 7, cy + 2, cx + 4, cy + 2), fill=color, width=2)
-    elif icon == "plane":
-        DRAW.polygon([(cx - 7, cy + 2), (cx + 7, cy - 4), (cx + 2, cy + 6), (cx, cy + 2), (cx - 4, cy + 4)], fill=color)
-    elif icon == "virus":
-        DRAW.ellipse((cx - 5, cy - 5, cx + 5, cy + 5), outline=color, width=2)
-        for dx, dy in ((-7, 0), (7, 0), (0, -7), (0, 7), (-5, -5), (5, 5)):
-            DRAW.line((cx + dx * 0.55, cy + dy * 0.55, cx + dx, cy + dy), fill=color, width=1)
-            DRAW.ellipse((cx + dx - 1, cy + dy - 1, cx + dx + 1, cy + dy + 1), fill=color)
+        if index < 5:
+            p.line([(x + 12, top + step - 3), (x + w - 12, top + step - 3)], "#3A4D63", 0.5)
 
 
-def divider(x1: int, y: int, x2: int, color: str = RULE, width: int = 1) -> None:
-    DRAW.line((x1, y, x2, y), fill=color, width=width)
-
-
-def masthead(stories: dict) -> None:
-    start = len(TEXT_RECORDS)
-    DRAW.rectangle((16, 10, 1008, 14), fill=INK)
-    single(16, 17, "FRIDAY 27 NOVEMBER 2026  ·  WORLD NEWS  ·  30 STORIES", 450, 9, 8, "bold", DEEP_RED, track="top-eyebrow")
-
-    pill_x = 605
-    for index, region in enumerate(stories["regions"]):
-        label = f'{region["name"]} {region["count"]}'
-        selected = font(7, "bold")
-        pill_width = int(DRAW.textlength(label, font=selected)) + 12
-        active = region["name"] == "AMERICAS"
-        rounded_panel((pill_x, 15, pill_x + pill_width, 30), RED if active else "#efe4d6", DEEP_RED if active else "#9d8d7c", 7, 1)
-        T(pill_x + 6, 19, label, "bold", 7, "#ffffff" if active else INK, track=f"region-{index}")
-        pill_x += pill_width + 5
-
-    T(16, 27, "THE WORLD IN ONE DAY", "serif", 44, INK, track="masthead")
-    T(848, 36, "ONE PAGE / THIRTY DATELINES", "bold", 8, INK, track="colophon-1")
-    T(848, 48, "REPORTED WORLD / DRAWN DESK", "regular", 7, MUTED, track="colophon-2")
-    T(848, 59, "NOVEMBER 2026 / FINAL EDITION", "regular", 7, MUTED, track="colophon-3")
-
-    T(
-        16,
-        73,
-        "Thirty stories, one Friday: power, war, diplomacy and the small rituals that carried",
-        "serif",
-        12,
-        RED,
-        track="deck-line-1",
-    )
-    T(16, 90, "the world from dawn to dusk. This edition is a picture atlas of a single day.", "serif", 12, RED, track="deck-line-2")
-    DRAW.rectangle((16, 108, 1008, 111), fill=INK)
-    T(16, 114, "PICTURE EDIT / WORLD FILE", "bold", 7, INK, track="file-left")
-    T(848, 114, "ALL TIMES UTC / 27 NOV 2026", "bold", 7, DEEP_RED, track="file-right")
-    check_group(start, "masthead")
-
-
-def storm_scene(x: int, y: int, w: int, h: int) -> None:
-    for row in range(0, h, 9):
-        mix = row / h
-        color = (
-            int(5 + 8 * mix),
-            int(22 + 21 * mix),
-            int(39 + 38 * mix),
-        )
-        DRAW.rectangle((x, y + row, x + w, y + row + 8), fill=color)
-    DRAW.ellipse((x + 292, y + 52, x + 352, y + 112), fill="#f9e7a0")
-    DRAW.ellipse((x + 306, y + 54, x + 354, y + 100), fill=(10, 38, 66))
-    for cx, cy, rw, rh in ((40, 75, 100, 35), (160, 45, 130, 36), (280, 82, 85, 26)):
-        DRAW.ellipse((x + cx - rw // 2, y + cy - rh // 2, x + cx + rw // 2, y + cy + rh // 2), fill="#173d63")
-    for i in range(0, w, 19):
-        rain_y = y + 8 + ((i * 37) % max(1, h - 42))
-        DRAW.line((x + i, rain_y, x + i - 8, rain_y + 22), fill="#557a9a", width=1)
-    DRAW.polygon(
-        [
-            (x + 215, y + 8),
-            (x + 273, y + 132),
-            (x + 243, y + 132),
-            (x + 259, y + 205),
-            (x + 187, y + 93),
-            (x + 221, y + 93),
-        ],
-        fill="#ffe348",
-        outline="#fff4a7",
-    )
-    DRAW.polygon(
-        [(x + 216, y + 16), (x + 259, y + 125), (x + 238, y + 125), (x + 251, y + 179), (x + 198, y + 94), (x + 224, y + 94)],
-        fill="#fff27a",
-    )
-    for i, (dx, pct) in enumerate(((8, 0.33), (52, 0.52), (100, 0.43), (148, 0.65), (197, 0.58), (246, 0.72), (298, 0.49), (347, 0.62))):
-        building_w = 42 + (i % 3) * 8
-        building_h = int(h * pct)
-        left = x + dx
-        top = y + h - building_h
-        DRAW.rectangle((left, top, left + building_w, y + h), fill="#081a2a")
-        if i in (1, 3, 5, 7):
-            DRAW.rectangle((left + 17, top - 12, left + 21, top), fill="#081a2a")
-        for wx in range(left + 7, left + building_w - 4, 13):
-            for wy in range(top + 10, y + h - 8, 16):
-                lit = ((wx + wy + i * 3) % 4) != 0
-                DRAW.rectangle((wx, wy, wx + 5, wy + 7), fill="#f4c95f" if lit else "#1a3851")
-    DRAW.line((x + 346, y + 58, x + 346, y + h - 35), fill="#0a1b2b", width=3)
-    DRAW.line((x + 321, y + 63, x + 371, y + 63), fill="#0a1b2b", width=3)
-    for yy in (72, 86, 100):
-        DRAW.line((x + 325, yy, x + 367, yy + 8), fill="#0a1b2b", width=1)
-    DRAW.line((x + 346, y + 55, x + 360, y + 24), fill="#0a1b2b", width=2)
-    DRAW.line((x + 360, y + 24, x + 389, y + 31), fill="#0a1b2b", width=2)
-    DRAW.line((x + 346, y + 55, x + 326, y + 26), fill="#0a1b2b", width=2)
-
-
-def kuwait_scene(x: int, y: int, w: int, h: int) -> None:
-    for row in range(0, h, 6):
-        mix = row / h
-        color = (int(239 - 19 * mix), int(166 - 48 * mix), int(75 - 38 * mix))
-        DRAW.rectangle((x, y + row, x + w, y + row + 5), fill=color)
-    DRAW.ellipse((x + w - 64, y + 26, x + w - 20, y + 70), fill="#ffe1a0")
-    DRAW.rectangle((x, y + h - 15, x + w, y + h), fill="#b86526")
-    for i in range(4):
-        cx = x + 35 + i * 35
-        tw = 14 + (i % 2) * 4
-        DRAW.rectangle((cx, y + 33, cx + tw, y + h - 12), fill="#39232c")
-    DRAW.rectangle((x + 122, y + 20, x + 130, y + h - 12), fill="#301e29")
-    DRAW.ellipse((x + 109, y + 20, x + 143, y + 42), fill="#40303b")
-    DRAW.ellipse((x + 113, y + 48, x + 139, y + 68), fill="#40303b")
-    DRAW.rectangle((x + 126, y + 6, x + 127, y + 20), fill="#40303b")
-    DRAW.polygon([(x + 112, y + h - 12), (x + 140, y + h - 12), (x + 132, y + 42), (x + 119, y + 42)], fill="#2f1e29")
-    DRAW.polygon([(x + 48, y + h - 12), (x + 68, y + h - 12), (x + 65, y + 63), (x + 51, y + 63)], fill="#4a2c2b")
-    DRAW.ellipse((x + 46, y + 55, x + 70, y + 73), fill="#4a2c2b")
-    DRAW.line((x + 59, y + 61, x + 45, y + 36), fill="#e7c79d", width=1)
-    for r in range(4):
-        DRAW.arc((x + 35 - r * 3, y + 18 - r * 4, x + 79 + r * 2, y + 57), 186, 320, fill="#7d4b38", width=1)
-    DRAW.ellipse((x + w - 78, y + 17, x + w - 22, y + 31), fill="#2d2631")
-    DRAW.polygon([(x + w - 58, y + 23), (x + w - 4, y + 10), (x + w - 10, y + 25)], fill="#453542")
-    DRAW.polygon([(x + w - 79, y + 24), (x + w - 105, y + 5), (x + w - 92, y + 29)], fill="#453542")
-    DRAW.ellipse((x + w - 55, y + 36, x + w - 47, y + 42), fill="#392f3a")
-    DRAW.ellipse((x + w - 56, y + 30, x + w - 50, y + 34), fill="#ffe8b1")
-
-
-def gaza_scene(x: int, y: int, w: int, h: int) -> None:
-    DRAW.rectangle((x, y, x + w, y + h), fill="#f0d9a0")
-    DRAW.rectangle((x, y + 24, x + w, y + 56), fill="#f5dfa9")
-    DRAW.ellipse((x + w - 77, y + 18, x + w - 35, y + 60), fill="#fff0bc")
-    for cx, cy, rw, rh in ((35, 20, 115, 22), (177, 13, 80, 15)):
-        DRAW.ellipse((x + cx - rw // 2, y + cy - rh // 2, x + cx + rw // 2, y + cy + rh // 2), fill="#efd49b")
-    DRAW.rectangle((x, y + h - 10, x + w, y + h), fill="#d4b17d")
-    buildings = (
-        (4, 34, 41),
-        (37, 28, 50),
-        (65, 46, 39),
-        (112, 31, 48),
-        (146, 49, 34),
-        (198, 39, 43),
-        (235, 58, 29),
-        (276, 34, 46),
-        (310, 51, 37),
-    )
-    for index, (dx, bw, bh) in enumerate(buildings):
-        fill = "#caa779" if index % 2 else "#d8ba89"
-        DRAW.rectangle((x + dx, y + h - bh, x + dx + bw, y + h - 8), fill=fill)
-        for wx in range(x + dx + 6, x + dx + bw - 3, 10):
-            DRAW.rectangle((wx, y + h - bh + 8, wx + 3, y + h - bh + 12), fill="#8f7255")
-    DRAW.rectangle((x + 130, y + h - 66, x + 136, y + h - 38), fill="#b89a70")
-    DRAW.ellipse((x + 125, y + h - 74, x + 141, y + h - 60), fill="#b89a70")
-    DRAW.polygon([(x + 136, y + h - 67), (x + 153, y + h - 76), (x + 152, y + h - 64)], fill="#b89a70")
-    for r in range(4):
-        DRAW.arc((x + 181 - r * 5, y + 20 - r * 3, x + 229 + r * 7, y + 67), 195, 325, fill="#b7a487", width=1)
-    for r in range(3):
-        DRAW.arc((x + 273 - r * 4, y + 40 - r * 2, x + 311 + r * 5, y + 79), 195, 320, fill="#beaa8d", width=1)
-
-
-def draw_art(slug: str, x: int, y: int, w: int, h: int) -> None:
-    if slug == "kyiv":
-        DRAW.rectangle((x, y, x + w, y + h), fill="#79d4db")
-        DRAW.rectangle((x, y + h - 20, x + w, y + h), fill="#2d8492")
-        for dx, bh in ((0, 39), (20, 55), (38, 44), (52, 59)):
-            DRAW.rectangle((x + dx, y + h - bh, x + dx + 17, y + h - 15), fill="#35516d")
-            for wy in range(y + h - bh + 6, y + h - 22, 8):
-                DRAW.rectangle((x + dx + 5, wy, x + dx + 8, wy + 3), fill="#ffd36e")
-        DRAW.rectangle((x + w - 13, y + 6, x + w - 9, y + h - 14), fill="#8b3341")
-        DRAW.polygon([(x + w - 13, y + 6), (x + w - 20, y + 19), (x + w - 9, y + 19)], fill="#8b3341")
-        DRAW.polygon([(x + 35, y + 5), (x + 52, y + 35), (x + 40, y + 35), (x + 47, y + 54), (x + 23, y + 22), (x + 35, y + 22)], fill="#ffe553")
-    elif slug == "ibiza":
-        DRAW.rectangle((x, y, x + w, y + h), fill="#41c4cd")
-        for row in range(y + 38, y + h, 12):
-            DRAW.arc((x - 10, row, x + 25, row + 8), 190, 345, fill="#d7fbf5", width=1)
-            DRAW.arc((x + 40, row + 3, x + 67, row + 11), 190, 345, fill="#d7fbf5", width=1)
-        DRAW.polygon([(x + 8, y + 48), (x + 55, y + 39), (x + 58, y + 55), (x + 11, y + 59)], fill="#243b52")
-        DRAW.polygon([(x + 8, y + 48), (x + 3, y + 11), (x + 55, y + 4), (x + 55, y + 39)], fill="#3e5366")
-        for dx in (15, 31, 47):
-            DRAW.rectangle((x + dx, y + 18, x + dx + 7, y + 28), fill="#db7b45")
-        DRAW.rectangle((x + 1, y + 33, x + 62, y + 36), fill="#f4c66c")
-        DRAW.ellipse((x + 20, y + h - 15, x + 41, y + h - 3), fill="#d2f4ef")
-    elif slug == "migration":
-        DRAW.rectangle((x, y, x + w, y + h), fill="#9fe0ea")
-        DRAW.rectangle((x, y + 39, x + w, y + h), fill="#226d80")
-        DRAW.polygon([(x + 20, y + 41), (x + 66, y + 41), (x + 66, y + h), (x + 12, y + h)], fill="#f2ead7")
-        DRAW.line((x + 22, y + 31, x + 14, y + 7), fill="#c93434", width=1)
-        DRAW.line((x + 47, y + 31, x + 30, y + 1), fill="#c93434", width=1)
-        DRAW.line((x + 48, y + 32, x + 66, y + 4), fill="#c93434", width=1)
-        DRAW.polygon([(x + 40, y + h - 13), (x + 52, y + h - 13), (x + 48, y + h - 7), (x + 43, y + h - 7)], fill="#f1d35c")
-        for i, dy in enumerate((6, 17, 28, 39)):
-            DRAW.ellipse((x + w - 16, y + dy, x + w - 6, y + dy + 10), outline="#ffffff", width=1)
-            if i < 3:
-                DRAW.line((x + w - 11, y + dy + 10, x + w - 11, y + dy + 16), fill="#ffffff", width=1)
-    elif slug == "paris-trial":
-        DRAW.rectangle((x, y, x + w, y + h), fill="#e4eef8")
-        DRAW.polygon([(x + 5, y + 26), (x + 32, y + 8), (x + 59, y + 26)], fill="#ddd0c1")
-        DRAW.rectangle((x + 7, y + 26, x + 57, y + h), fill="#f5eee3")
-        for dx in (13, 25, 37, 49):
-            DRAW.rectangle((x + dx, y + 28, x + dx + 4, y + h - 9), fill="#bcae9f")
-        DRAW.rectangle((x + 7, y + h - 9, x + 57, y + h), fill="#a89786")
-        DRAW.line((x + 31, y + 36, x + 31, y + 62), fill="#9f4937", width=2)
-        DRAW.line((x + 18, y + 42, x + 44, y + 42), fill="#9f4937", width=2)
-        DRAW.arc((x + 12, y + 42, x + 22, y + 60), 0, 180, fill="#9f4937", width=1)
-        DRAW.arc((x + 40, y + 42, x + 50, y + 60), 0, 180, fill="#9f4937", width=1)
-    elif slug == "hong-kong":
-        DRAW.rectangle((x, y, x + w, y + h), fill="#ffe1a0")
-        for dx, bh in ((0, 50), (17, 65), (34, 46), (49, 61)):
-            DRAW.rectangle((x + dx, y + h - bh, x + dx + 17, y + h), fill="#334b5e")
-            for wy in range(y + h - bh + 7, y + h - 4, 11):
-                DRAW.rectangle((x + dx + 4, wy, x + dx + 8, wy + 4), fill="#ffd25f")
-        for cx, cy in ((14, 26), (36, 17), (57, 30)):
-            for petal in range(5):
-                px = cx + (-4, -2, 3, 5, 0)[petal]
-                py = cy + (-3, 3, -4, 2, 5)[petal]
-                DRAW.ellipse((x + px - 5, y + py - 3, x + px + 5, y + py + 3), fill="#f6a15e")
-            DRAW.ellipse((x + cx - 2, y + cy - 2, x + cx + 2, y + cy + 2), fill="#a84832")
-    elif slug == "tube":
-        DRAW.rectangle((x, y, x + w, y + h), fill="#e6414e")
-        DRAW.rectangle((x, y + h - 25, x + w, y + h), fill="#aa2637")
-        DRAW.ellipse((x + 12, y + 14, x + 55, y + 57), outline="#ffffff", width=4)
-        DRAW.rectangle((x + 3, y + 30, x + 64, y + 42), fill="#ffffff")
-        DRAW.rectangle((x + 15, y + h - 40, x + 54, y + h - 10), fill="#f4e9dc", outline="#142c47", width=2)
-        DRAW.rectangle((x + 20, y + h - 35, x + 49, y + h - 24), fill="#88c9df")
-        DRAW.ellipse((x + 20, y + h - 16, x + 27, y + h - 9), fill="#27313c")
-        DRAW.ellipse((x + 42, y + h - 16, x + 49, y + h - 9), fill="#27313c")
-    elif slug == "bamako":
-        DRAW.rectangle((x, y, x + w, y + h), fill="#e9b85d")
-        DRAW.rectangle((x, y + 47, x + w, y + h), fill="#c98745")
-        for dx in (5, 28, 51):
-            DRAW.rectangle((x + dx, y + 22, x + dx + 13, y + h), fill="#f4d795")
-            DRAW.ellipse((x + dx + 6, y + 17, x + dx + 15, y + 27), fill="#f4d795")
-        DRAW.polygon([(x + 19, y + 24), (x + 54, y + 9), (x + 54, y + 37)], fill="#5db36c")
-        DRAW.polygon([(x + 19, y + 24), (x + 37, y + 9), (x + 54, y + 9), (x + 54, y + 37), (x + 37, y + 37)], fill="#e7503c")
-        DRAW.rectangle((x + 22, y + 13, x + 52, y + 33), fill="#f3d65d")
-    elif slug == "berlin":
-        DRAW.rectangle((x, y, x + w, y + h), fill="#d9d5ef")
-        DRAW.polygon([(x + 8, y + 22), (x + 34, y + 6), (x + 60, y + 22)], fill="#8076a7")
-        DRAW.rectangle((x + 9, y + 22, x + 59, y + h), fill="#eeeaf8")
-        DRAW.rectangle((x + 16, y + 40, x + 52, y + h - 10), fill="#b9add5")
-        DRAW.polygon([(x + 34, y + 41), (x + 38, y + 48), (x + 46, y + 48), (x + 40, y + 53), (x + 42, y + 61), (x + 34, y + 56), (x + 26, y + 61), (x + 28, y + 53), (x + 22, y + 48), (x + 30, y + 48)], fill="#3d6fb1")
-        for dx in (11, 55):
-            DRAW.line((x + dx, y + 18, x + dx, y + h), fill="#8076a7", width=2)
-
-
-def hero_storm(story: dict) -> None:
-    start = len(TEXT_RECORDS)
-    rounded_panel((16, 122, 416, 600), "#eaf2f8", DEEP_RED, 2, 3)
-    DRAW.line((20, 20, 20, 10), fill=RED, width=0)
-    DRAW.rectangle((16, 122, 416, 126), fill=RED)
-    kuwait_y = 122
-    storm_scene(24, 338, 384, 256)
-    DRAW.rectangle((24, 338, 408, 342), fill=RED)
-    T(30, 133, "01  LEAD STORY  /  NEW YORK", "bold", 9, DEEP_RED, track="storm-eyebrow")
-    headline_end, _ = paragraph(
-        30,
-        154,
+def draw_grid_card(p: Page, story: dict, index: int, x: int, y: int, w: int, h: int) -> None:
+    p.rect((x, y, x + w, y + h), PAPER, "#4D5660", 0.7)
+    art_h = 31
+    art_box = (x + 1, y + 1, x + w - 1, y + art_h)
+    ART[story["art"]](p, art_box)
+    p.rect(art_box, outline="#3D4651", width=0.6)
+    p.rounded((x + 3, y + 3, x + 15, y + 15), 6, RED)
+    badge_font = font(SANS_BLACK, 7.5)
+    badge = str(index)
+    p.text((x + 9, y + 4.1), badge, badge_font, "#FFF8E8", anchor="ma")
+    status = story["status"]
+    status_font = font(SANS_BLACK, 4.7)
+    pill_w = p.d.textlength(status, font=status_font) / S + 6
+    pill_x = x + 19
+    pill_color = "#E3AC45" if story["status"] == "REPORTED" else "#E04B4B"
+    p.rounded((pill_x, y + 4, pill_x + pill_w, y + 12), 4, pill_color)
+    p.text((pill_x + pill_w / 2, y + 5.4), status, status_font, "#FFFDF4", anchor="ma")
+    p.text((x + 4, y + 35), story["kicker"], font(SANS_BOLD, 5.7), RED)
+    p.paragraph(
+        (x + 4, y + 43, x + w - 4, y + 73),
         story["headline"],
-        368,
-        97,
-        2,
-        38,
-        34,
-        "bold",
-        INK,
-        track="storm-headline",
-        line_ratio=1.12,
+        start=12.4,
+        minimum=9.8,
+        max_lines=2,
+        font_path=SERIF_BOLD,
+        line_gap=1.03,
+        label=f"grid {index} headline",
     )
-    deck_end, _ = paragraph(
-        30,
-        headline_end + 6,
+    p.paragraph(
+        (x + 4, y + 75, x + w - 4, y + 96),
         story["deck"],
-        368,
-        66,
-        3,
-        16,
-        14,
-        "regular",
-        "#394652",
-        track="storm-deck",
-        line_ratio=1.18,
+        start=7.8,
+        minimum=6.8,
+        max_lines=2,
+        font_path=SERIF,
+        color="#4A463F",
+        line_gap=1.05,
+        label=f"grid {index} deck",
     )
-    single(30, deck_end + 8, "REPORTED  ·  Reuters · poweroutage.us", 360, 9, 8, "bold", DEEP_RED, track="storm-meta")
-    check_group(start, "storm hero")
-    assert kuwait_y == 122
+    _, source_font = p.single(story["source"], w - 8, 5.9, 4.8, SANS)
+    p.register((x + 4, y + 98, x + w - 4, y + 104), f"grid {index} source")
+    p.text((x + 4, y + 98), story["source"], source_font, MUTED)
 
 
-def hero_secondary(story: dict, x: int, y: int, w: int, h: int, fill: str, accent: str, scene) -> None:
-    start = len(TEXT_RECORDS)
-    rounded_panel((x, y, x + w, y + h), fill, accent, 2, 2)
-    scene(x + 4, y + h - 70, w - 8, 66)
-    DRAW.rectangle((x + 4, y + h - 70, x + w - 4, y + h - 67), fill=accent)
-    T(x + 10, y + 8, f'{story["id"]:02d}  ·  {story["city"].upper()}  /  {story["region"]}', "bold", 8, accent, track=f's{story["id"]}-eyebrow')
-    headline_end, headline_bottom = paragraph(
-        x + 10,
-        y + 23,
-        story["headline"],
-        w - 20,
-        54,
-        2,
-        24,
-        20,
-        "bold",
-        INK,
-        track=f's{story["id"]}-headline',
-        line_ratio=1.12,
+def draw_grid(p: Page, data: dict) -> None:
+    margin = 16
+    gap = 5
+    width = (1024 - margin * 2 - gap * 4) / 5
+    for index, story in enumerate(data["grid"], start=4):
+        col = (index - 4) % 5
+        row = (index - 4) // 5
+        x = margin + col * (width + gap)
+        y = 431 + row * 114
+        draw_grid_card(p, story, index, x, y, width, 108)
+
+
+def draw_map(p: Page, data: dict) -> None:
+    x, y, w, h = 16, 670, 450, 185
+    p.rect((x, y, x + w, y + h), "#FBF6E9", RED, 1.2)
+    p.text((x + 7, y + 5), "WHERE IT HAPPENED", font(SANS_BLACK, 8.5), NAVY)
+    p.text((x + w - 7, y + 7), "numbered red pins", font(SANS, 5.4), MUTED, anchor="ra")
+    p.rect((x + 1, y + 18, x + w - 1, y + h - 1), PALE_BLUE)
+
+    ox, oy = x + 6, y + 27
+    continents = [
+        [(7, 12), (38, 2), (69, 8), (101, 1), (113, 18), (104, 35), (86, 34), (73, 49), (53, 61), (36, 48), (24, 31), (8, 29)],
+        [(86, 70), (108, 65), (123, 82), (116, 110), (101, 126), (86, 118), (79, 94)],
+        [(161, 10), (191, 4), (210, 12), (201, 28), (180, 31), (162, 23)],
+        [(170, 38), (204, 34), (224, 46), (214, 82), (197, 110), (181, 92), (174, 64)],
+        [(213, 1), (274, 0), (310, 18), (299, 40), (266, 48), (242, 38), (226, 54), (207, 36)],
+        [(243, 53), (264, 51), (269, 69), (257, 85), (245, 69)],
+        [(278, 79), (300, 82), (303, 98), (282, 105), (270, 92)],
+        [(283, 108), (304, 105), (310, 124), (290, 131), (276, 120)],
+        [(112, 8), (135, 4), (146, 17), (134, 31), (114, 25)],
+    ]
+    for shape in continents:
+        p.polygon([(ox + px, oy + py) for px, py in shape], "#D8C9AB", "#B5A17F", 0.6)
+    for label_text, lx, ly in (
+        ("NORTH AMERICA", 25, 41), ("ATLANTIC", 130, 82), ("SOUTH AMERICA", 94, 96),
+        ("AFRICA", 182, 93), ("ASIA", 250, 24), ("PACIFIC", 315, 80),
+    ):
+        p.text((ox + lx, oy + ly), label_text, font(SANS_BOLD, 4.3), "#647889")
+
+    pins = {pin[0]: pin[1] for pin in data["map_pins"]}
+    for number, px, py in ((2, 100, 43), (11, 111, 47), (9, 183, 77), (1, 242, 57), (8, 279, 59), (13, 248, 73)):
+        cx, cy = ox + px, oy + py
+        p.ellipse((cx - 6, cy - 6, cx + 6, cy + 6), "#B32B2F", "#FFF6E6", 0.8)
+        p.text((cx, cy - 3.1), str(number), font(SANS_BLACK, 4.9), "#FFFBED", anchor="ma")
+
+    ex1, ey1, ex2, ey2 = 356, 698, 458, 793
+    p.rect((ex1, ey1, ex2, ey2), "#FBF6E9", "#B5A17F", 0.7)
+    p.rect((ex1 + 1, ey1 + 12, ex2 - 1, ey2 - 18), PALE_BLUE)
+    p.text((ex1 + 5, ey1 + 3), "EUROPE · CLOSE-UP", font(SANS_BLACK, 5.2), NAVY)
+    p.polygon([(ex1 + 6, ey1 + 36), (ex1 + 23, ey1 + 22), (ex1 + 44, ey1 + 18), (ex1 + 64, ey1 + 28), (ex1 + 87, ey1 + 19), (ex2 - 9, ey1 + 24), (ex2 - 6, ey1 + 48), (ex2 - 22, ey1 + 63), (ex2 - 35, ey1 + 58), (ex2 - 48, ey1 + 72), (ex2 - 64, ey1 + 60), (ex1 + 54, ey1 + 53), (ex1 + 32, ey1 + 58), (ex1 + 11, ey1 + 48)], "#D8C9AB", "#B5A17F", 0.6)
+    p.polygon([(ex1 + 4, ey1 + 68), (ex1 + 18, ey1 + 62), (ex1 + 24, ey1 + 79), (ex1 + 10, ey1 + 87)], "#D8C9AB", "#B5A17F", 0.6)
+    inset_pins = ((6, 25, 26), (7, 35, 42), (10, 64, 31), (12, 54, 38), (4, 81, 27), (5, 20, 72), (3, 86, 74))
+    for number, px, py in inset_pins:
+        cx, cy = ex1 + px, ey1 + py
+        p.ellipse((cx - 5.3, cy - 5.3, cx + 5.3, cy + 5.3), "#B32B2F", "#FFF6E6", 0.7)
+        p.text((cx, cy - 2.9), str(number), font(SANS_BLACK, 4.5), "#FFFBED", anchor="ma")
+    p.text((ex1 + 4, ey2 - 16), "6 London · 7 Paris · 10 Berlin · 12 Brussels", font(SANS_BOLD, 4.15), "#4F6272")
+    p.text((ex1 + 4, ey2 - 9), "4 Kyiv · 5 Ibiza · 3 Gaza", font(SANS_BOLD, 4.15), "#4F6272")
+
+    p.text((x + 7, y + h - 14), "1 Kuwait · 2 East Coast · 3 Gaza · 4 Kyiv · 5 Ibiza · 6 London · 7 Paris", font(SANS_BOLD, 4.2), "#4F6272")
+    p.text((x + 7, y + h - 7), "8 Hong Kong · 9 Bamako · 10 Berlin · 11 New York · 12 Brussels · 13 Dhaka", font(SANS_BOLD, 4.2), "#4F6272")
+    _ = pins
+
+
+def draw_tail(p: Page, data: dict) -> None:
+    x, y, w, h = 477, 670, 531, 185
+    p.text((x, y + 3), "ALSO ON FRIDAY 27 NOVEMBER — 23 MORE STORIES", font(SANS_BLACK, 8.4), NAVY)
+    p.line([(x, y + 15), (x + w, y + 15)], NAVY, 0.8)
+    col_w = (w - 15) / 2
+    per_col = 12
+    for index, (label, headline_text) in enumerate(data["tail"], start=14):
+        col = 0 if index - 14 < per_col else 1
+        row = index - 14 if col == 0 else index - 14 - per_col
+        tx = x + col * (col_w + 15)
+        ty = y + 22 + row * 13.2
+        number_text = str(index)
+        number_font = font(SERIF_BOLD, 6.8)
+        label_font = font(SANS_BOLD, 5.0)
+        headline_font = font(SANS, 5.8)
+        cursor = tx
+        p.register((tx, ty, tx + col_w, ty + 11.7), f"tail {index}")
+        p.text((cursor, ty - 1), number_text, number_font, RED)
+        cursor += p.d.textlength(number_text, font=number_font) / S + 3
+        p.text((cursor, ty), label, label_font, "#496174")
+        cursor += p.d.textlength(label, font=label_font) / S + 3
+        remaining = tx + col_w - cursor
+        _, headline_font = p.single(headline_text, remaining, 5.8, 4.7, SANS)
+        p.text((cursor, ty), headline_text, headline_font, INK)
+
+
+def draw_date_check(p: Page, data: dict) -> None:
+    x, y, w, h = 16, 862, 992, 61
+    p.rect((x, y, x + w, y + h), "#FFF8EE", RED, 2)
+    p.rect((x + 1, y + 1, x + 92, y + h - 1), "#F6E1D8")
+    p.line([(x + 92, y + 1), (x + 92, y + h - 1)], RED, 1)
+    p.text((x + 46, y + 8), "DATE", font(SANS_BLACK, 13.5), RED, anchor="ma")
+    p.text((x + 46, y + 26), "CHECK", font(SANS_BLACK, 13.5), RED, anchor="ma")
+    p.text((x + 46, y + 47), "27/11/2026", font(SANS_BOLD, 6.1), RED, anchor="ma")
+    p.paragraph(
+        (x + 102, y + 8, x + w - 9, y + 27),
+        "Every story on this page happened or was first reported on Friday 27 November 2026.",
+        start=8.6,
+        minimum=7.2,
+        max_lines=1,
+        font_path=SANS_BOLD,
+        line_gap=1.0,
+        label="date check",
     )
-    deck_end, _ = paragraph(
-        x + 10,
-        headline_bottom + 4,
-        story["deck"],
-        w - 20,
-        45,
-        3,
-        13,
-        12,
-        "regular",
-        "#4a4642",
-        track=f's{story["id"]}-deck',
-        line_ratio=1.12,
+    p.text((x + 102, y + 31), "LEFT OUT (other days, deliberately not on this page):", font(SANS_BOLD, 6.2), RED)
+    left_out = "  ·  ".join(data["left_out"])
+    p.paragraph(
+        (x + 102, y + 40, x + w - 9, y + 56),
+        left_out,
+        start=6.4,
+        minimum=5.5,
+        max_lines=2,
+        color="#63352E",
+        line_gap=1.0,
+        label="left out",
     )
-    single(
-        x + 10,
-        min(deck_end + 4, y + h - 82),
-        f'{story["status"]}  ·  {story["sources"]}',
-        w - 20,
-        8,
-        7,
-        "bold",
-        accent,
-        track=f's{story["id"]}-meta',
-    )
-    check_group(start, f"secondary hero {story['id']}")
 
 
-def numbers_panel(numbers: dict) -> None:
-    start = len(TEXT_RECORDS)
-    rounded_panel((672, 122, 996, 600), "#142431", "#3f5363", 2, 2)
-    DRAW.rectangle((672, 122, 996, 128), fill="#e1bd53")
-    T(690, 136, "THE DAY IN", "serif", 25, "#f5f0e6", track="numbers-title-1")
-    T(690, 165, "NUMBERS", "serif", 25, "#f5f0e6", track="numbers-title-2")
-    T(690, 200, "SIX FIGURES FROM THE FRIDAY FILE", "bold", 8, "#aab7c3", track="numbers-sub")
-    T(887, 138, "↯", "bold", 32, "#f5d45d", track="numbers-bolt")
-
-    for index, stat in enumerate(numbers["stats"]):
-        top = 227 + index * 57
-        if index:
-            divider(690, top - 11, 978, "#3c4d5c")
-        single(690, top, stat["value"], 160, 25, 18, "bold", "#ffe06a", track=f'num-{index}-value')
-        paragraph(
-            690,
-            top + 25,
-            stat["description"],
-            194,
-            34,
-            2,
-            12,
-            11,
-            "regular",
-            "#e7edf2",
-            track=f'num-{index}-desc',
-            line_ratio=1.12,
-        )
-        circle_icon((967, top + 15), stat["icon"], "#ffe06a", 10)
-    T(690, 582, "LIVETALLY  ·  27 NOV", "bold", 8, "#aab7c3", track="numbers-footer")
-    check_group(start, "numbers panel")
+def draw_footer(p: Page, data: dict) -> None:
+    p.line([(16, 930), (1008, 930)], RULE, 0.6)
+    p.register((16, 935, 1008, 945), "sources")
+    p.text((16, 935), f"Sources: {data['sources']}.  Scenes are flat illustrations, not photographs.", font(SANS, 5.9), MUTED)
+    p.rect((0, 958, 1024, 982), NAVY)
+    p.text((16, 966), "FRIDAY 27 NOVEMBER 2026  ·  36 STORIES  ·  7 REGIONS", font(SANS_BOLD, 7.2), "#FFF4DD")
+    p.text((1008, 966), "THE WORLD IN ONE DAY", font(SANS_BLACK, 7.2), "#FFF4DD", anchor="ra")
+    p.rect((0, 982, 1024, 1024), CREAM)
+    p.text((512, 991), "ONE PAGE  ·  ONE DAY  ·  EVERY STORY DATED", font(SANS_BOLD, 6.1), MUTED, anchor="ma")
 
 
-def map_panel(pins: list[int]) -> None:
-    start = len(TEXT_RECORDS)
-    rounded_panel((16, 612, 372, 706), "#eaf4f7", "#75a7ad", 2, 1)
-    T(24, 619, "WHERE IT HAPPENED", "bold", 11, "#174b58", track="map-title")
-    T(257, 621, "13 PINNED STORIES", "bold", 7, "#527b82", track="map-count")
-    DRAW.rectangle((24, 633, 364, 697), fill="#d8edf1")
-    for gx in range(30, 365, 18):
-        for gy in range(638, 697, 12):
-            DRAW.ellipse((gx, gy, gx + 1, gy + 1), fill="#b6d6dc")
-    DRAW.polygon([(32, 646), (61, 635), (91, 639), (110, 652), (103, 668), (72, 673), (54, 662), (36, 664)], fill="#9ec39c")
-    DRAW.polygon([(72, 672), (87, 680), (92, 695), (78, 697), (69, 688)], fill="#9ec39c")
-    DRAW.polygon([(117, 655), (137, 648), (153, 653), (155, 661), (138, 665), (123, 663)], fill="#b5cf9b")
-    DRAW.polygon([(151, 658), (170, 647), (187, 652), (193, 666), (186, 686), (171, 695), (156, 687), (149, 672)], fill="#b5cf9b")
-    DRAW.polygon([(188, 644), (211, 637), (240, 640), (275, 643), (300, 650), (318, 661), (334, 670), (330, 687), (306, 691), (282, 686), (264, 673), (235, 673), (211, 683), (194, 670)], fill="#b5cf9b")
-    DRAW.polygon([(262, 684), (276, 682), (284, 690), (275, 695), (264, 693)], fill="#b5cf9b")
-    DRAW.polygon([(319, 687), (334, 685), (340, 692), (327, 697)], fill="#b5cf9b")
-    for ridge in ((45, 650, 80, 656), (163, 664, 180, 674), (210, 655, 250, 662), (288, 661, 317, 673)):
-        DRAW.line(ridge, fill="#82ab87", width=1)
-    pin_positions = {
-        1: (96, 647),
-        2: (232, 658),
-        3: (219, 667),
-        4: (205, 648),
-        5: (174, 664),
-        6: (162, 648),
-        7: (173, 655),
-        8: (302, 670),
-        10: (156, 692),
-        11: (189, 645),
-        13: (106, 640),
-        27: (251, 693),
-        30: (216, 674),
-    }
-    for pin in pins:
-        px, py = pin_positions[pin]
-        DRAW.ellipse((px - 6, py - 6, px + 6, py + 6), fill=RED, outline="#ffffff", width=1)
-        T(px, py - 3, str(pin), "bold", 6, "#ffffff", anchor="ma", track=f"pin-{pin}")
-    check_group(start, "map")
+def render(output: Path) -> None:
+    data = json.loads((Path(__file__).parent / "stories.json").read_text())
+    assert len(data["heroes"]) == 3
+    assert len(data["grid"]) == 10
+    assert len(data["tail"]) == 23
+    assert len(data["regions"]) == 7
+    assert sum(item[1] for item in data["regions"]) == 36
 
+    p = Page()
+    draw_masthead(p, data)
+    draw_regions(p, data)
 
-def date_box(text: str) -> None:
-    start = len(TEXT_RECORDS)
-    rounded_panel((384, 612, 656, 706), "#fff8f0", RED, 2, 3)
-    T(396, 621, "DATE CHECK", "bold", 10, DEEP_RED, track="date-title")
-    DRAW.ellipse((616, 619, 636, 639), outline=RED, width=2)
-    DRAW.line((620, 629, 625, 634, 632, 624), fill=RED, width=2)
-    paragraph(
-        396,
-        636,
-        text,
-        244,
-        63,
-        4,
-        14,
-        11,
-        "serif_regular",
-        INK,
-        track="date-body",
-        line_ratio=1.16,
-    )
-    check_group(start, "date check")
-
-
-def region_pills(regions: list[dict]) -> None:
-    start = len(TEXT_RECORDS)
-    x = 24
-    for index, region in enumerate(regions):
-        label = f'{region["name"]}  {region["count"]}'
-        selected = font(7, "bold")
-        width = int(DRAW.textlength(label, font=selected)) + 12
-        rounded_panel((x, 683, x + width, 694), "#f7f1e7", "#9f806f", 5, 1)
-        T(x + 6, 685, label, "bold", 7, "#6d3b35", track=f"map-region-{index}")
-        x += width + 4
-    check_group(start, "region pills")
-
-
-def intro() -> None:
-    start = len(TEXT_RECORDS)
-    T(16, 711, "STORIES 04–11", "bold", 10, DEEP_RED, track="grid-title")
-    T(108, 713, "THE FRIDAY BRIEFING  /  REPORTED AND ONGOING", "bold", 7, MUTED, track="grid-sub")
-    T(899, 712, "FACTS / 27 NOV 2026", "bold", 7, MUTED, track="grid-right")
-    DRAW.rectangle((16, 725, 1008, 728), fill=INK)
-    check_group(start, "grid heading")
-
-
-def card(story: dict, x: int, y: int, w: int, h: int) -> None:
-    start = len(TEXT_RECORDS)
-    accents = {
-        "kyiv": ("#e9f4f8", "#286f86"),
-        "ibiza": ("#e5f7f5", "#147176"),
-        "migration": ("#f0f5e8", "#4f792d"),
-        "paris-trial": ("#f8ece6", "#9c4738"),
-        "hong-kong": ("#fff3cf", "#a95a29"),
-        "tube": ("#fbe7e8", "#b3273c"),
-        "bamako": ("#fbf0d8", "#98622c"),
-        "berlin": ("#f1edf8", "#574892"),
-    }
-    fill, accent = accents[story["slug"]]
-    art_w = 62
-    DRAW.rounded_rectangle((x, y, x + w, y + h), radius=2, fill=fill, outline=INK, width=2)
-    draw_art(story["slug"], x + w - art_w, y + 2, art_w - 2, h - 4)
-    T(x + 6, y + 5, f'{story["id"]:02d}  {story["city"].upper()}  ·  {story["section"]}', "bold", 7, accent, track=f'card{story["id"]}-eyebrow')
-    paragraph(
-        x + 6,
-        y + 16,
-        story["headline"],
-        w - art_w - 12,
-        44,
-        3,
-        14,
-        12,
-        "bold",
-        INK,
-        track=f'card{story["id"]}-headline',
-        line_ratio=1.1,
-    )
-    _, deck_bottom = paragraph(
-        x + 6,
-        y + 61,
-        story["deck"],
-        w - art_w - 12,
-        16,
-        2,
-        7,
-        5,
-        "regular",
-        "#46484a",
-        track=f'card{story["id"]}-deck',
-        line_ratio=1.1,
-    )
-    DRAW.rectangle((x, y + h, x + w, y + h + 11), fill="#152536")
-    T(x + 6, y + h + 2, f'{story["status"]}  ·  {story["sources"]}', "bold", 7, "#ffe272", track=f'card{story["id"]}-status')
-    check_group(start, f"card {story['id']}")
-
-
-def grid(stories: list[dict]) -> None:
-    x_values = (16, 258, 500, 742)
-    for index, story in enumerate(stories):
-        row = index // 4
-        column = index % 4
-        card(story, x_values[column], 737 + row * 96, 230, 84)
-
-
-def tail(items: list[dict]) -> None:
-    start = len(TEXT_RECORDS)
-    T(16, 935, "ALSO ON FRIDAY 27 NOVEMBER", "bold", 9, DEEP_RED, track="tail-title")
-    T(292, 937, "NINETEEN MORE DATELINES  /  WORLD BRIEFLY", "bold", 7, MUTED, track="tail-sub")
-    DRAW.line((16, 946, 760, 946), fill=INK, width=1)
-    for index, story in enumerate(items):
-        column = 0 if index < 10 else 1
-        row = index if index < 10 else index - 10
-        x = 16 if column == 0 else 392
-        y = 949 + row * 7
-        T(x, y, f'{story["id"]:02d}', "bold", 8, RED, track=f'tail-{story["id"]}-n')
-        T(x + 18, y, story["city"], "bold", 7, INK, track=f'tail-{story["id"]}-c')
-        city_width = DRAW.textlength(story["city"], font=font(7, "bold"))
-        T(int(x + 22 + city_width), y, f'—  {story["headline"]}', "regular", 7, INK, track=f'tail-{story["id"]}-h')
-    check_group(start, "tail")
-
-
-def timeline(items: list[dict]) -> None:
-    start = len(TEXT_RECORDS)
-    DRAW.rectangle((766, 923, 1008, 1020), fill="#7f2022")
-    DRAW.rectangle((772, 923, 1008, 941), fill=DEEP_RED)
-    T(780, 928, "THE DAY IN UTC", "bold", 9, "#ffffff", track="timeline-title")
-    for index, item in enumerate(items):
-        y = 946 + index * 9
-        T(779, y, item["time"], "mono", 7, "#ffd76e", track=f'tl-{index}-t')
-        T(815, y, item["text"], "bold", 7, "#ffffff", track=f'tl-{index}-x')
-        if index < len(items) - 1:
-            DRAW.line((779, y + 7, 1000, y + 7), fill="#a74849", width=1)
-    T(779, 1003, "SIX MOMENTS / ONE FRIDAY", "bold", 6, "#f3c8a5", track="timeline-foot")
-    check_group(start, "timeline")
-
-
-def footer(text: str) -> None:
-    start = len(TEXT_RECORDS)
-    source_part, illustration_part = text.split(" — ")
-    T(779, 1009, source_part, "regular", 4, "#ffe0bd", track="footer-sources")
-    T(779, 1015, f"— {illustration_part}", "regular", 4, "#ffe0bd", track="footer-note")
-    check_group(start, "footer")
-
-
-def validate(data: dict) -> None:
-    stories = data["heroes"] + data["grid"] + data["tail"]
-    assert len(stories) == 30, len(stories)
-    assert sorted(story["id"] for story in stories) == list(range(1, 31))
-    assert sum(region["count"] for region in data["regions"]) == 30
-    assert len(data["map_pins"]) == 13 and set(data["map_pins"]) <= set(range(1, 31))
-    assert len(data["numbers"]["stats"]) == 6
-    assert len(data["timeline"]) == 6
-
-
-def render(data: dict) -> None:
-    validate(data)
-    masthead(data)
-    hero_storm(data["heroes"][0])
-    hero_secondary(data["heroes"][1], 428, 122, 244, 230, "#f6e7d4", "#9a3f24", kuwait_scene)
-    hero_secondary(data["heroes"][2], 428, 364, 244, 236, "#f5edcf", "#8b6c31", gaza_scene)
-    numbers_panel(data["numbers"])
-    map_panel(data["map_pins"])
-    date_box(data["date_check"])
-    region_pills(data["regions"])
-    intro()
-    grid(data["grid"])
-    tail(data["tail"])
-    timeline(data["timeline"])
-    footer(data["footer"])
-    DRAW.rectangle((16, 1018, 1008, 1021), fill=INK)
-
-
-def main() -> None:
-    data = json.loads((ROOT / "src" / "stories.json").read_text())
-    render(data)
-    IMAGE.save(OUT, format="PNG", optimize=True)
-    digest = hashlib.sha256(OUT.read_bytes()).hexdigest()
-    manifest = {
-        "sha256": digest,
-        "bytes": OUT.stat().st_size,
-        "story_count": 30,
-        "text_runs": len(TEXT_RECORDS),
-        "font_sha256": {
-            face: hashlib.sha256(path.read_bytes()).hexdigest()
-            for face, path in sorted(FONT_FILES.items())
-        },
-        "regions": [sum(1 for story in data["heroes"] + data["grid"] + data["tail"] if story.get("region") == region["name"]) for region in data["regions"]],
-        "grid_gap": 12,
-    }
-    (ROOT / "src" / "render_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    print(f"{OUT} {IMAGE.size} {manifest['bytes']} bytes {digest}")
+    hero_y, hero_h = 196, 229
+    hero_w, hero_gap = 248, 7
+    for i, hero in enumerate(data["heroes"]):
+        draw_hero(p, hero, 16 + i * (hero_w + hero_gap), hero_y, hero_w, hero_h)
+    draw_numbers(p, data, 786, hero_y, 222, hero_h)
+    draw_grid(p, data)
+    draw_map(p, data)
+    draw_tail(p, data)
+    draw_date_check(p, data)
+    draw_footer(p, data)
+    p.save(output)
 
 
 if __name__ == "__main__":
-    main()
+    target = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "entry.png"
+    render(target)
+    print(target)

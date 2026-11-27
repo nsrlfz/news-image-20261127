@@ -1,184 +1,410 @@
 {
-  "masthead": {
-    "title": "THE WORLD IN ONE DAY",
+  "edition": {
     "date": "Friday 27 November 2026",
-    "deck": "Thirty stories, one Friday: power, war, diplomacy and the small rituals that carried the world from dawn to dusk."
+    "deck": "Kuwait drone strike kills two Italians  ·  Storm blacks out 800,000 homes  ·  Israeli raid kills 10 in Gaza",
+    "timeline": [
+      [
+        "00:26",
+        "Chess: Game 3 drawn"
+      ],
+      [
+        "01:49",
+        "Kuwait strike kills two"
+      ],
+      [
+        "02:26",
+        "Hamas weighs Gaza reply"
+      ],
+      [
+        "03:31",
+        "Ibiza tanker sinks off"
+      ]
+    ]
   },
   "regions": [
-    {"name": "EUROPE", "count": 10},
-    {"name": "MIDDLE EAST", "count": 2},
-    {"name": "AFRICA", "count": 4},
-    {"name": "ASIA", "count": 7},
-    {"name": "AMERICAS", "count": 4},
-    {"name": "OCEANIA", "count": 3}
+    [
+      "EUROPE",
+      10,
+      "#2166a5"
+    ],
+    [
+      "MIDDLE EAST",
+      6,
+      "#b86a1f"
+    ],
+    [
+      "AFRICA",
+      4,
+      "#1f8a5b"
+    ],
+    [
+      "ASIA",
+      5,
+      "#7b3fa0"
+    ],
+    [
+      "AMERICAS",
+      6,
+      "#b23a3a"
+    ],
+    [
+      "OCEANIA",
+      3,
+      "#13869a"
+    ],
+    [
+      "WORLD",
+      2,
+      "#4a5568"
+    ]
   ],
   "heroes": [
     {
-      "id": 1,
-      "slug": "storm",
-      "city": "New York",
+      "no": 1,
+      "region": "MIDDLE EAST",
+      "kicker": "KUWAIT CITY  ·  DRONE STRIKE",
+      "status": "REPORTED",
+      "art": "kuwait",
+      "headline": "Drone strike kills two Italians at Kuwait air-defence site",
+      "deck": "Contractor technicians die in a daylight hit. Tehran says it was not involved.",
+      "source": "AP  ·  Reuters  ·  BBC"
+    },
+    {
+      "no": 2,
       "region": "AMERICAS",
-      "section": "STORM",
-      "headline": "Storm blacks out 800,000 homes",
-      "deck": "The storm cancels 400 flights and causes the first parade delay.",
-      "sources": "Reuters · poweroutage.us",
-      "status": "REPORTED"
+      "kicker": "EAST COAST  ·  THANKSGIVING STORM",
+      "status": "ONGOING",
+      "art": "storm",
+      "headline": "Thanksgiving storm blacks out more than 800,000 homes",
+      "deck": "Winds tear through the East Coast as 400+ flights are cancelled at the holiday peak.",
+      "source": "Reuters  ·  poweroutage.us  ·  AP"
     },
     {
-      "id": 2,
-      "slug": "kuwait",
-      "city": "Kuwait City",
+      "no": 3,
       "region": "MIDDLE EAST",
-      "section": "KUWAIT",
-      "headline": "Kuwait drone strike kills two",
-      "deck": "Two Italian technicians die at a Kuwait air-defence site; Tehran denies a role.",
-      "sources": "Reuters · BBC",
-      "status": "REPORTED"
-    },
-    {
-      "id": 3,
-      "slug": "gaza",
-      "city": "Gaza City",
-      "region": "MIDDLE EAST",
-      "section": "GAZA",
-      "headline": "Israeli strikes kill 10 in Gaza",
-      "deck": "An official is among 10 dead; the group weighs a reply as the truce is tested.",
-      "sources": "Reuters",
-      "status": "REPORTED"
+      "kicker": "GAZA CITY  ·  ISRAELI STRIKES",
+      "status": "REPORTED",
+      "art": "gaza",
+      "headline": "Israeli strikes kill 10 in Gaza, including a local official",
+      "deck": "Ten are dead, an official among them. Hamas weighs its reply as the truce is tested.",
+      "source": "AP  ·  Reuters  ·  Al Jazeera"
     }
   ],
-  "numbers": {
-    "title": "THE DAY IN NUMBERS",
-    "footer": "LIVETALLY · 27 NOV",
-    "stats": [
-      {"value": "800,000+", "description": "left without power by the storm", "icon": "bolt"},
-      {"value": "2", "description": "killed in the Kuwait drone attack", "icon": "cross"},
-      {"value": "7,000", "description": "tonnes of diesel aboard the Ibiza tanker", "icon": "drop"},
-      {"value": "€45bn", "description": "the Ukraine loan splitting EU leaders", "icon": "euro"},
-      {"value": "400+", "description": "flights cancelled by the storm", "icon": "plane"},
-      {"value": "12,000", "description": "Ebola cases recorded in Congo", "icon": "virus"}
+  "numbers": [
+    [
+      "800,000+",
+      "left without power by the storm"
+    ],
+    [
+      "2",
+      "technicians killed in the Kuwait drone attack"
+    ],
+    [
+      "7,000",
+      "tonnes of diesel in the capsized Ibiza tanker"
+    ],
+    [
+      "€45bn",
+      "Ukraine loan still dividing EU leaders"
+    ],
+    [
+      "400+",
+      "flights cancelled as the storm swept east"
+    ],
+    [
+      "12,000",
+      "confirmed Ebola cases in DR Congo"
     ]
-  },
+  ],
   "grid": [
     {
-      "id": 4,
-      "slug": "kyiv",
-      "city": "Kyiv",
-      "region": "EUROPE",
-      "section": "WAR",
-      "headline": "Zelenskyy warns of a new grid onslaught",
-      "deck": "Ballistic strikes hit the capital as another hard winter looms.",
-      "sources": "AP · BBC",
-      "status": "ONGOING"
+      "region": "UKRAINE",
+      "kicker": "KYIV  ·  WAR",
+      "status": "ONGOING",
+      "art": "kyiv",
+      "headline": "Zelenskyy warns of another hard winter of grid strikes",
+      "deck": "More attacks on power supply are expected; crews race through repairs.",
+      "source": "AFP  ·  BBC"
     },
     {
-      "id": 5,
-      "slug": "ibiza",
-      "city": "Ibiza",
-      "region": "EUROPE",
-      "section": "DISASTER",
+      "region": "SPAIN",
+      "kicker": "IBIZA  ·  DISASTER",
+      "status": "REPORTED",
+      "art": "tanker",
       "headline": "Tanker capsizes with 7,000 tonnes of diesel",
-      "deck": "One crew member dies after the vessel overturns off the island.",
-      "sources": "BBC",
-      "status": "REPORTED"
+      "deck": "One crew member dies as the vessel turns over off the island.",
+      "source": "BBC  ·  Reuters  ·  AP"
     },
     {
-      "id": 6,
-      "slug": "migration",
-      "city": "London",
-      "region": "EUROPE",
-      "section": "MIGRATION",
-      "headline": "UK net migration falls to 1997 low",
-      "deck": "The figure is down more than 90% from its recent peak.",
-      "sources": "ONS",
-      "status": "REPORTED"
+      "region": "UK",
+      "kicker": "LONDON  ·  MIGRATION",
+      "status": "REPORTED",
+      "art": "migration",
+      "headline": "UK net migration falls to lowest level since 1997",
+      "deck": "The figure drops more than 90 per cent from its recent peak.",
+      "source": "ONS  ·  PA"
     },
     {
-      "id": 7,
-      "slug": "paris-trial",
-      "city": "Paris",
-      "region": "EUROPE",
-      "section": "TRIAL",
-      "headline": "Depardieu ordered to face rape trial",
+      "region": "FRANCE",
+      "kicker": "PARIS  ·  COURTS",
+      "status": "REPORTED",
+      "art": "court",
+      "headline": "Depardieu ordered to face a rape trial",
       "deck": "A Paris court sends the 2018 case to a criminal tribunal.",
-      "sources": "AP",
-      "status": "REPORTED"
+      "source": "AFP  ·  Reuters"
     },
     {
-      "id": 8,
-      "slug": "hong-kong",
-      "city": "Hong Kong",
-      "region": "ASIA",
-      "section": "ANNIVERSARY",
-      "headline": "Flowers for the 168 tower-fire dead",
+      "region": "HONG KONG",
+      "kicker": "HONG KONG  ·  ANNIVERSARY",
+      "status": "REPORTED",
+      "art": "vigil",
+      "headline": "Flowers for the 168 victims of the tower fire",
       "deck": "The city marks one year since the blaze with prayers and tributes.",
-      "sources": "AP",
-      "status": "REPORTED"
+      "source": "AP  ·  Reuters"
     },
     {
-      "id": 9,
-      "slug": "tube",
-      "city": "London",
-      "region": "EUROPE",
-      "section": "STRIKE",
+      "region": "UK",
+      "kicker": "LONDON  ·  STRIKE",
+      "status": "ONGOING",
+      "art": "tube",
       "headline": "Tube drivers begin eight days of strikes",
-      "deck": "A 24-hour walkout brings fresh chaos to commuters.",
-      "sources": "Reuters",
-      "status": "ONGOING"
+      "deck": "A 24-hour walkout brings fresh chaos to commuters in the capital.",
+      "source": "Reuters"
     },
     {
-      "id": 10,
-      "slug": "bamako",
-      "city": "Bamako",
-      "region": "AFRICA",
-      "section": "WAR",
-      "headline": "Leaked list counts 349 Russians killed",
-      "deck": "The deaths came while Moscow backed Mali's junta.",
-      "sources": "Guardian",
-      "status": "REPORTED"
+      "region": "MALI",
+      "kicker": "BAMAKO  ·  WAR",
+      "status": "REPORTED",
+      "art": "mali",
+      "headline": "Leaked list counts 349 Russians killed backing Mali's junta",
+      "deck": "The deaths came while Moscow avoided releasing figures.",
+      "source": "The Guardian  ·  Reuters"
     },
     {
-      "id": 11,
-      "slug": "berlin",
-      "city": "Berlin",
-      "region": "EUROPE",
-      "section": "PLOT",
-      "headline": "Two Iraqis held over synagogue plot",
-      "deck": "Police say an attack on the building was being planned.",
-      "sources": "AP",
-      "status": "REPORTED"
+      "region": "GERMANY",
+      "kicker": "BERLIN  ·  SECURITY",
+      "status": "REPORTED",
+      "art": "berlin",
+      "headline": "Two Iraqis held over a synagogue plot",
+      "deck": "Police say the pair planned an attack on a house of worship.",
+      "source": "AP  ·  Reuters"
+    },
+    {
+      "region": "SWITZERLAND",
+      "kicker": "GENEVA  ·  CHESS",
+      "status": "REPORTED",
+      "art": "chess",
+      "headline": "Gukesh draws with Sindarov after 60 moves",
+      "deck": "Game 3 leaves the title match level at 1.5-1.5.",
+      "source": "Chess.com  ·  Reuters"
+    },
+    {
+      "region": "US",
+      "kicker": "NEW YORK  ·  BLACK FRIDAY",
+      "status": "REPORTED",
+      "art": "shopping",
+      "headline": "Black Friday buyers put essentials before gifts",
+      "deck": "Budget-conscious shoppers lean on deals for basics as prices bite.",
+      "source": "Retail analysts  ·  AP"
     }
   ],
   "tail": [
-    {"id": 12, "city": "Geneva", "region": "EUROPE", "headline": "Gukesh and Sindarov draw a 60-move battle"},
-    {"id": 13, "city": "New York", "region": "AMERICAS", "headline": "Black Friday buyers put essentials first"},
-    {"id": 14, "city": "Brussels", "region": "EUROPE", "headline": "EU leaders split over €45bn Ukraine loan"},
-    {"id": 15, "city": "Paris", "region": "EUROPE", "headline": "Sarkozy faces witness-tampering trial"},
-    {"id": 16, "city": "Helsinki", "region": "EUROPE", "headline": "Five nations buy combat vehicles from BAE"},
-    {"id": 17, "city": "Dhaka", "region": "ASIA", "headline": "Bangladesh arrests two top officers"},
-    {"id": 18, "city": "Karachi", "region": "ASIA", "headline": "Six-storey collapse: 4 dead, 17 missing"},
-    {"id": 19, "city": "Kathmandu", "region": "ASIA", "headline": "Nepal declares 4,000 landslide dead"},
-    {"id": 20, "city": "Jakarta", "region": "ASIA", "headline": "EU and Indonesia seal a landmark trade pact"},
-    {"id": 21, "city": "Dhaka", "region": "ASIA", "headline": "Bangladesh wage raised by 58%"},
-    {"id": 22, "city": "Washington", "region": "AMERICAS", "headline": "Trump seeks probe of 'fake' GDP data"},
-    {"id": 23, "city": "Atlanta", "region": "AMERICAS", "headline": "Judge halts Georgia 2020 records order"},
-    {"id": 24, "city": "Wellington", "region": "OCEANIA", "headline": "Coalition holds 67 of 131 seats"},
-    {"id": 25, "city": "Christchurch", "region": "OCEANIA", "headline": "India chase 9 first-series win"},
-    {"id": 26, "city": "Sydney", "region": "OCEANIA", "headline": "Court buries report; Ramaphosa reprieve"},
-    {"id": 27, "city": "Mogadishu", "region": "AFRICA", "headline": "Cabinet approves election-law changes"},
-    {"id": 28, "city": "Warrap", "region": "AFRICA", "headline": "24 civilians killed in Warrap State"},
-    {"id": 29, "city": "New Delhi", "region": "ASIA", "headline": "PMLA seizure needs a judicial member"},
-    {"id": 30, "city": "Cairo", "region": "AFRICA", "headline": "Fuel tanker overturns and ignites; 31 dead"}
+    [
+      "BRUSSELS  ·  EU",
+      "EU leaders split over a €45bn loan for Ukraine"
+    ],
+    [
+      "PARIS  ·  COURTS",
+      "Sarkozy faces a witness-tampering trial"
+    ],
+    [
+      "HELSINKI  ·  DEFENCE",
+      "Five states buy combat vehicles from BAE Systems"
+    ],
+    [
+      "DHAKA  ·  POLITICS",
+      "Bangladesh police arrest two former ministers"
+    ],
+    [
+      "KATHMANDU  ·  DISASTER",
+      "Nepal puts landslide deaths at more than 4,000"
+    ],
+    [
+      "JAKARTA  ·  TRADE",
+      "Indonesia and the EU sign a landmark trade pact"
+    ],
+    [
+      "WASHINGTON  ·  ECONOMY",
+      "Trump seeks a probe into 'fake' GDP figures"
+    ],
+    [
+      "ATLANTA  ·  COURTS",
+      "Judge halts Georgia's 2020 records order"
+    ],
+    [
+      "WELLINGTON  ·  POLITICS",
+      "Coalition holds 67 of 131 seats in New Zealand"
+    ],
+    [
+      "CHRISTCHURCH  ·  CRICKET",
+      "India chases a first-Test win over New Zealand"
+    ],
+    [
+      "MOGADISHU  ·  ELECTIONS",
+      "Cabinet backs changes to Somalia's electoral law"
+    ],
+    [
+      "JUBA  ·  CONFLICT",
+      "Twenty-four civilians killed in Warrap state"
+    ],
+    [
+      "NEW DELHI  ·  JUSTICE",
+      "PMLA court seizes assets of a sitting MP"
+    ],
+    [
+      "LONDON  ·  TRANSPORT",
+      "Commuters face eight days of Tube disruption"
+    ],
+    [
+      "LONDON  ·  LABOUR",
+      "Union warns of more stoppages into December"
+    ],
+    [
+      "TEHRAN  ·  DIPLOMACY",
+      "Iran reiterates denial over the Kuwait attack"
+    ],
+    [
+      "BAMAKO  ·  SECURITY",
+      "Moscow's Mali contingent counts its losses"
+    ],
+    [
+      "PARIS  ·  MEDIA",
+      "Depardieu lawyer says client will contest the charges"
+    ],
+    [
+      "HONG KONG  ·  MEMORIAL",
+      "Residents lay white flowers at the fire site"
+    ],
+    [
+      "NEW YORK  ·  RETAIL",
+      "Discount chains report the longest Black Friday queues"
+    ],
+    [
+      "GENEVA  ·  CHESS",
+      "Sindarov holds the champion's third-game attack"
+    ],
+    [
+      "BRUSSELS  ·  BUDGET",
+      "Leaders postpone a decision on Kyiv's financing"
+    ],
+    [
+      "DHAKA  ·  COURTS",
+      "Two ex-ministers appear before a magistrate"
+    ]
   ],
-  "timeline": [
-    {"time": "00:26", "text": "Chess Game 3 drawn"},
-    {"time": "02:03", "text": "Kuwait strike kills two"},
-    {"time": "02:26", "text": "Hamas weighs Gaza reply"},
-    {"time": "03:31", "text": "Tanker sinks off Ibiza"},
-    {"time": "05:12", "text": "Storm cuts power to 800,000"},
-    {"time": "08:40", "text": "EU budget talks stall"}
+  "left_out": [
+    "Macy's parade postponed (26 Nov)",
+    "Bangkok refinery blast (26 Nov)",
+    "Trump 25% India tariff (26 Nov)",
+    "Cairo tanker fire, 31 dead (25 Nov)",
+    "Ebola 12,021 cases (26 Nov)",
+    "India cabinet scheme (25 Nov)"
   ],
-  "map_pins": [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 27, 30],
-  "date_check": "Every story on this page happened on 27 November 2026 (in any time zone).",
-  "footer": "Sources: Reuters · BBC · AP · Guardian · ONS · Chess.com · poweroutage.us — Scenes are drawn illustrations, not photographs."
+  "sources": "Reuters · AP · AFP · BBC · The Guardian · ONS · Chess.com · poweroutage.us",
+  "map_pins": [
+    [
+      1,
+      "Kuwait"
+    ],
+    [
+      2,
+      "East Coast"
+    ],
+    [
+      3,
+      "Gaza"
+    ],
+    [
+      4,
+      "Kyiv"
+    ],
+    [
+      5,
+      "Ibiza"
+    ],
+    [
+      6,
+      "London"
+    ],
+    [
+      7,
+      "Paris"
+    ],
+    [
+      8,
+      "Hong Kong"
+    ],
+    [
+      9,
+      "Bamako"
+    ],
+    [
+      10,
+      "Berlin"
+    ],
+    [
+      11,
+      "New York"
+    ],
+    [
+      12,
+      "Brussels"
+    ],
+    [
+      13,
+      "Dhaka"
+    ]
+  ],
+  "map_labels": [
+    [
+      "NORTH AMERICA",
+      205,
+      78
+    ],
+    [
+      "ATLANTIC",
+      320,
+      137
+    ],
+    [
+      "EUROPE",
+      456,
+      77
+    ],
+    [
+      "AFRICA",
+      444,
+      148
+    ],
+    [
+      "MIDDLE EAST",
+      524,
+      107
+    ],
+    [
+      "ASIA",
+      590,
+      98
+    ],
+    [
+      "PACIFIC",
+      670,
+      140
+    ],
+    [
+      "OCEANIA",
+      667,
+      156
+    ]
+  ]
 }

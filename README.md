@@ -1,19 +1,31 @@
 # The World in One Day — 27 November 2026
 
-A one-page world-news front page for Friday 27 November 2026, rendered as a
-1024×1024 PNG. The page uses original flat vector-style illustrations and a
-fixed editorial layout covering 30 stories across six regions.
+Reproducible 1024×1024 newspaper page for the 27 November 2026 edition.
 
-## Render
+## Build
 
 ```sh
-python3 src/render_page.py
+python3 src/render_page.py entry.png
+OUTPUT_DIR=output node main.ts
 ```
 
-This requires Python 3 and Pillow, plus the DejaVu fonts installed at
-`/usr/share/fonts/truetype/dejavu/`. The generator writes `entry.png` and exits
-non-zero if any text overflows its assigned box or two text boxes come within
-2px of each other. Output is deterministic.
+`src/render_page.py` is the deterministic Pillow renderer; `main.ts` only copies
+the pre-rendered `entry.png` using Node's standard library.
 
-`main.ts` is copy-only: it copies the already-rendered `entry.png` into
-`MAKEFUN_OUTPUT_DIR` (default `/output`). It needs Node 22+ and no dependencies.
+## Final check
+
+- 36 stories, 7 regions, all dated or first reported on 27 November 2026.
+- 3 equal heroes, 10-card grid, 23-item two-column tail, numbered map pins.
+- `entry.png`: 1024×1024 RGB, 553,835 byte.
+- SHA-256: `71b3721a39ded9c99c96e53e31dfdb3794c24161549370f29dc87cc18ac4d3c1`.
+- Three consecutive renders are byte-identical.
+
+## Changes from v2
+
+- Restored the winning three-equal-hero structure and a specific three-story deck.
+- Added six more stories, bringing the edition to 36, with a 5×2 grid and longer tail.
+- Restored the full-width UTC strip and added the red-framed LEFT OUT list.
+- Added a Europe close-up map inset and kept the six-story navy numbers panel.
+
+Sources: Reuters, AP, AFP, BBC, The Guardian, ONS, Chess.com, poweroutage.us.
+Scenes are flat drawings, not photographs.
