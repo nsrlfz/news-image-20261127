@@ -23,6 +23,12 @@ RED_BRIGHT = (215, 57, 40)
 RULE = (187, 170, 145)
 WHITE = (255, 251, 243)
 PALE = (235, 223, 202)
+PILL = {
+    "OFFICIAL": (31, 138, 91),
+    "REPORTED": (33, 102, 165),
+    "ON RECORD": (123, 63, 160),
+    "CLAIM": (178, 58, 58),
+}
 
 FONT_DIR = Path("/usr/share/fonts/truetype")
 SERIF_BLACK = str(FONT_DIR / "noto" / "NotoSerif-ExtraCondensedBlack.ttf")
@@ -54,14 +60,10 @@ def font(path, size):
 
 def region_color(region):
     aliases = {
-        "UKRAINE": "EUROPE",
-        "SPAIN": "EUROPE",
-        "UK": "EUROPE",
-        "FRANCE": "EUROPE",
-        "GERMANY": "EUROPE",
-        "SWITZERLAND": "EUROPE",
-        "HONG KONG": "ASIA",
-        "US": "AMERICAS",
+        "UKRAINE": "E. EUROPE", "SPAIN": "EUROPE", "UK": "EUROPE", "FRANCE": "EUROPE",
+        "GERMANY": "EUROPE", "SWITZERLAND": "EUROPE", "HONG KONG": "EAST ASIA", "US": "N. AMERICA",
+        "MALI": "AFRICA", "DHAKA": "SOUTH ASIA", "KATHMANDU": "SOUTH ASIA",
+        "NEW DELHI": "SOUTH ASIA", "JAKARTA": "SE ASIA",
     }
     value = _regions.get(region, _regions.get(aliases.get(region, ""), "#4a5568"))
     return tuple(int(value[i:i + 2], 16) for i in (1, 3, 5))
@@ -158,6 +160,23 @@ def pill(draw, x, y, label, bg, fg, size=8, height=15, pad=8, border=None, bold=
     draw.rounded_rectangle((x, y, x + width, y + height), radius=height // 2, fill=bg, outline=border or bg,
                            width=1)
     draw.text((x + pad, y + (height - size) // 2 - 1), label, font=ft, fill=fg)
+    return width
+
+
+def status_pill(draw, x, y, status, size=7, height=14, pad=7, right=None):
+    ft = font(SANS_BOLD, size)
+    width = round(draw.textlength(status, font=ft)) + pad * 2
+    if right is not None:
+        x = right - width
+    pill(draw, x, y, status, PILL[status], WHITE, size=size, height=height, pad=pad)
+    return width
+
+
+def art_label(draw, x, y, value, bg=NAVY_DEEP, fg=WHITE, size=12, pad=8, height=24):
+    ft = font(SANS_BOLD, size)
+    width = round(draw.textlength(value, font=ft)) + pad * 2
+    draw.rounded_rectangle((x, y, x + width, y + height), radius=3, fill=bg, outline=WHITE, width=2)
+    draw.text((x + pad, y + (height - size) // 2 - 1), value, font=ft, fill=fg)
     return width
 
 
@@ -510,6 +529,123 @@ def art_storm_repeat(g, b, rgb):
     art_storm(g, b, rgb)
 
 
+def art_kyiv_grid(g, b, rgb):
+    g.rectangle((0, 0, b[0], b[1]), fill=(139, 197, 220))
+    g.rectangle((0, 128, b[0], b[1]), fill=(218, 207, 170))
+    for x in (31, 128, 214):
+        g.line((x, 206, x + 2, 55), fill=(51, 72, 84), width=4)
+        g.line((x + 2, 76, x - 32, 103), fill=(51, 72, 84), width=3)
+        g.line((x + 2, 76, x + 36, 103), fill=(51, 72, 84), width=3)
+        g.line((x - 32, 103, x - 25, 109), fill=(51, 72, 84), width=2)
+        g.line((x + 36, 103, x + 29, 109), fill=(51, 72, 84), width=2)
+        g.line((x - 4, 55, x - 14, 38), fill=(51, 72, 84), width=2)
+        g.line((x + 6, 55, x + 16, 38), fill=(51, 72, 84), width=2)
+    for x1, y1, x2, y2 in ((64, 169, 238, 193), (65, 174, 236, 199), (66, 179, 234, 205)):
+        g.line((x1, y1, x2, y2), fill=(49, 62, 67), width=2)
+
+
+def art_gaza_flat(g, b, rgb):
+    g.rectangle((0, 0, b[0], b[1]), fill=(247, 199, 99))
+    g.ellipse((184, 11, 226, 53), fill=(255, 232, 164))
+    g.rectangle((0, 181, b[0], b[1]), fill=(213, 134, 84))
+    for x, w, h in ((12, 39, 65), (57, 31, 41), (94, 55, 88), (155, 38, 55), (199, 45, 75)):
+        g.rectangle((x, 184 - h, x + w, 184), fill=(160, 78, 59))
+        g.rectangle((x + 8, 184 - h + 9, x + 13, 184 - h + 16), fill=(247, 219, 156))
+        g.rectangle((x + 23, 184 - h + 9, x + 28, 184 - h + 16), fill=(247, 219, 156))
+    for x, y in ((75, 60), (157, 42)):
+        g.polygon([(x, y), (x + 7, y + 13), (x, y + 20), (x - 7, y + 13)], fill=(255, 245, 213))
+        g.line((x, y + 20, x, y + 32), fill=WHITE, width=1)
+
+
+def art_tanker_big(g, b, rgb):
+    g.rectangle((0, 0, b[0], b[1]), fill=(117, 193, 221))
+    g.rectangle((0, 54, b[0], b[1]), fill=(33, 110, 161))
+    for y in (72, 100, 132, 166):
+        g.line((0, y, b[0], y + 7), fill=(145, 208, 224), width=2)
+    g.polygon([(29, 100), (187, 94), (240, 116), (208, 166), (65, 174), (16, 139)], fill=(84, 103, 109))
+    g.rectangle((69, 78, 164, 101), fill=(247, 246, 230))
+    g.rectangle((79, 83, 152, 96), fill=(190, 53, 45))
+    g.polygon([(102, 55), (119, 55), (124, 100), (106, 106)], fill=(55, 60, 65))
+    for x, y in ((26, 186), (60, 200), (182, 167), (218, 191)):
+        g.ellipse((x, y, x + 18, y + 6), fill=(248, 218, 117))
+
+
+def art_migration_chart(g, b, rgb):
+    g.rectangle((0, 0, b[0], b[1]), fill=(190, 224, 228))
+    g.rectangle((0, 138, b[0], b[1]), fill=(229, 220, 196))
+    g.line((21, 27, 21, 194), fill=(49, 84, 96), width=2)
+    g.line((21, 194, 232, 194), fill=(49, 84, 96), width=2)
+    pts = [(32, 45), (61, 59), (88, 72), (114, 90), (142, 111), (176, 133), (211, 158)]
+    g.line(pts, fill=(196, 54, 44), width=4)
+    g.line((211, 158, 196, 171), fill=(196, 54, 44), width=4)
+    g.line((211, 158, 218, 176), fill=(196, 54, 44), width=4)
+    g.ellipse((206, 153, 216, 163), fill=(196, 54, 44))
+
+
+def art_fire_tower(g, b, rgb):
+    g.rectangle((0, 0, b[0], b[1]), fill=(244, 190, 100))
+    g.rectangle((0, 176, b[0], b[1]), fill=(218, 155, 91))
+    g.rectangle((74, 27, 169, 193), fill=(163, 95, 68))
+    for y in range(42, 177, 25):
+        for x in range(86, 158, 24):
+            g.rectangle((x, y, x + 12, y + 14), fill=(250, 217, 146))
+    for x, y, s in ((57, 91, 17), (165, 53, 21), (44, 136, 19)):
+        g.polygon([(x, y + s), (x + 5, y + s // 2), (x + 2, y), (x + s, y + s)], fill=(211, 57, 38))
+        g.polygon([(x + 4, y + s), (x + 8, y + s // 2 + 2), (x + 7, y + 6), (x + s - 3, y + s)], fill=(248, 173, 64))
+
+
+def art_mali_doc(g, b, rgb):
+    g.rectangle((0, 0, b[0], b[1]), fill=(235, 181, 87))
+    g.rectangle((55, 15, 201, 212), fill=(253, 246, 220), outline=(146, 100, 58), width=2)
+    g.rectangle((72, 33, 184, 42), fill=(48, 104, 71))
+    for y in range(58, 163, 17):
+        g.ellipse((71, y + 3, 78, y + 10), fill=(178, 70, 48))
+        g.line((86, y + 6, 181, y + 6), fill=(145, 134, 106), width=2)
+    g.rectangle((72, 177, 163, 194), fill=(48, 104, 71))
+    g.text((80, 178), "349 NAMES", font=font(SANS_BOLD, 10), fill=WHITE)
+
+
+def art_plot_court(g, b, rgb):
+    g.rectangle((0, 0, b[0], b[1]), fill=(211, 224, 218))
+    g.polygon([(31, 99), (128, 32), (225, 99)], fill=(111, 141, 132))
+    g.rectangle((43, 98, 213, 186), fill=(242, 237, 212))
+    for x in (66, 101, 136, 171, 196):
+        g.rectangle((x, 113, x + 9, 184), fill=(162, 177, 154))
+    g.polygon([(33, 183), (223, 183), (205, 205), (51, 205)], fill=(127, 109, 84))
+    g.ellipse((116, 58, 140, 82), fill=(247, 211, 85), outline=(64, 66, 57), width=2)
+    g.line((119, 62, 137, 78), fill=(59, 65, 61), width=2)
+
+
+def art_chess_board(g, b, rgb):
+    g.rectangle((0, 0, b[0], b[1]), fill=(236, 226, 199))
+    g.rectangle((0, 0, b[0], 42), fill=(187, 71, 56))
+    for row in range(5):
+        for col in range(8):
+            if (row + col) % 2 == 0:
+                g.rectangle((col * 32, 92 + row * 27, col * 32 + 31, 92 + row * 27 + 26), fill=(60, 76, 72))
+    g.rectangle((0, 227, b[0], b[1]), fill=(244, 230, 195))
+    for cx, top, width in ((91, 112, 33), (151, 86, 44)):
+        g.rectangle((cx - width // 2, 165, cx + width // 2, 184), fill=(246, 238, 213))
+        g.rectangle((cx - width // 2 + 3, top + 18, cx + width // 2 - 3, 164), fill=(248, 242, 221))
+        g.polygon([(cx - width // 2 + 3, top + 19), (cx, top), (cx + width // 2 - 3, top + 19)], fill=(248, 242, 221))
+        g.ellipse((cx - 7, top - 6, cx + 7, top + 5), fill=(248, 242, 221))
+
+
+def art_black_friday(g, b, rgb):
+    g.rectangle((0, 0, b[0], b[1]), fill=(203, 64, 50))
+    g.rectangle((0, 0, b[0], 30), fill=(159, 42, 37))
+    g.rectangle((0, 187, b[0], b[1]), fill=(244, 222, 178))
+    g.polygon([(31, 112), (187, 112), (214, 137), (187, 162), (31, 162), (12, 137)],
+              fill=(250, 236, 190))
+    g.ellipse((31, 127, 50, 146), fill=WHITE, outline=(171, 58, 45), width=2)
+    g.text((66, 122), "%", font=font(SERIF_BLACK, 32), fill=(203, 64, 50))
+    g.rectangle((66, 170, 96, 213), fill=(246, 239, 211))
+    g.ellipse((73, 156, 89, 172), fill=(96, 60, 44))
+    g.rectangle((70, 180, 92, 204), fill=(47, 93, 120))
+    g.rectangle((105, 170, 132, 215), fill=(251, 245, 224))
+    g.rectangle((139, 177, 174, 214), fill=(52, 55, 54))
+
+
 ART = {
     "kuwait": art_kuwait,
     "storm": art_storm,
@@ -524,6 +660,15 @@ ART = {
     "berlin": art_berlin,
     "chess": art_chess,
     "shopping": art_shopping,
+    "kyiv_grid": art_kyiv_grid,
+    "gaza_flat": art_gaza_flat,
+    "tanker_big": art_tanker_big,
+    "migration_chart": art_migration_chart,
+    "fire_tower": art_fire_tower,
+    "mali_doc": art_mali_doc,
+    "plot_court": art_plot_court,
+    "chess_board": art_chess_board,
+    "black_friday": art_black_friday,
 }
 
 
@@ -543,11 +688,33 @@ def render_art(scene, rgb, width, height, band=None):
 
 def draw_hero_art(img, x, y, w, h, scene, rgb):
     img.paste(render_art(scene, rgb, w, h), (x, y))
+    d = ImageDraw.Draw(img)
+    label = {"kuwait": "DRONE STRIKE", "storm": "800,000 HOMES", "gaza_flat": "10 KILLED"}[scene]
+    if scene == "kuwait":
+        art_label(d, x + 9, y + 74, label, RED, WHITE, size=10, pad=7, height=21)
+    elif scene == "storm":
+        art_label(d, x + 9, y + 75, label, (18, 43, 77), WHITE, size=10, pad=7, height=21)
+    else:
+        art_label(d, x + w - 11 - round(d.textlength(label, font=font(SANS_BOLD, 10))) - 14,
+                  y + 74, label, (151, 66, 42), WHITE, size=10, pad=7, height=21)
 
 
 def draw_grid_art(img, x, y, w, h, scene, rgb):
     band = (60, 125) if scene == "shopping" else None
     img.paste(render_art(scene, rgb, w, h, band=band), (x, y))
+    d = ImageDraw.Draw(img)
+    labels = {
+        "kyiv_grid": ("GRID STRIKES", 9), "tanker_big": ("7,000 TONNES", 8),
+        "migration_chart": ("LOWEST SINCE 1997", 7), "court": ("RAPE TRIAL", 9),
+        "fire_tower": ("168 VICTIMS", 9), "tube": ("8 DAYS", 9),
+        "mali_doc": ("349", 12), "plot_court": ("PLOT", 9),
+        "chess_board": ("60 MOVES", 9), "black_friday": ("BLACK FRIDAY", 9),
+    }
+    label, size = labels[scene]
+    tw = round(d.textlength(label, font=font(SANS_BOLD, size)))
+    lx = x + w - 8 - tw - 14
+    art_label(d, lx, y + 20, label, RED if scene in ("black_friday", "tanker_big") else NAVY_DEEP,
+              WHITE, size=size, pad=7, height=18)
 
 
 def hero_badge(draw, x, y, number):
@@ -567,22 +734,56 @@ def draw_hero_page(img, d, item, x, y, w, art_h, total_h):
     d.rectangle((x, text_y, x + w, text_y + 3), fill=rgb)
     d.rectangle((x, text_y + 3, x + w, text_y + 5), fill=WHITE)
     pad = 10
-    d.text((x + pad, text_y + 8), item["kicker"], font=font(SANS_BOLD, 7), fill=shade(rgb, 0.24))
+    d.text((x + pad, text_y + 8), item["kicker"], font=font(SANS_COND, 7.5), fill=shade(rgb, 0.24))
     d.line((x, text_y + 20, x + w, text_y + 20), fill=RULE, width=1)
-    headline_size = 21
-    lines = wrap(d, item["headline"], SERIF_BLACK, headline_size, w - 2 * pad)
-    while len(lines) > 3:
-        headline_size -= 1
+    headline_size = 17
+    source_y = y + total_h - 15
+    bottom = source_y - 18
+    while headline_size > 13:
         lines = wrap(d, item["headline"], SERIF_BLACK, headline_size, w - 2 * pad)
-    paragraph(d, lines, (x + pad, text_y + 22), SERIF_BLACK, headline_size, INK, 22)
-    deck_y = text_y + 22 + len(lines) * 26 + 5
-    deck_lines = wrap(d, item["deck"], SANS, 10, w - 2 * pad, 3)
-    paragraph(d, deck_lines, (x + pad, deck_y), SANS, 10, (58, 53, 46), 13)
-    source_y = y + total_h - 16
-    d.line((x, source_y - 6, x + w, source_y - 6), fill=RULE, width=1)
-    d.text((x + pad, source_y), item["source"], font=font(SANS, 8), fill=MUTED)
-    pw = d.textlength(item["status"], font=font(SANS_BOLD, 7)) + 14
-    pill(d, x + w - pad - pw, source_y - 4, item["status"], rgb, WHITE, size=8, height=15, pad=7)
+        deck_y = text_y + 22 + len(lines) * (headline_size + 1) + 2
+        deck_lines = wrap(d, item["deck"], SANS_COND, 10, w - 2 * pad, 2)
+        why_lines = wrap(d, item["why"], SANS_COND, 9.5, w - 2 * pad, 1)
+        final = deck_y + len(deck_lines) * 11.5 + 3 + len(why_lines) * 11
+        if len(lines) <= 2 and final <= bottom:
+            break
+        headline_size -= 1
+    paragraph(d, lines, (x + pad, text_y + 22), SERIF_BLACK, headline_size, INK, headline_size + 1)
+    paragraph(d, deck_lines, (x + pad, deck_y), SANS_COND, 10, (58, 53, 46), 11.5)
+    why_y = deck_y + len(deck_lines) * 11.5 + 3
+    paragraph(d, why_lines, (x + pad, why_y), SANS_COND, 10, RED, 11)
+    d.line((x + pad, source_y - 1, x + w - pad, source_y - 1), fill=RULE, width=1)
+    d.text((x + pad, source_y + 2), item["source"], font=font(SANS_COND, 8.5), fill=MUTED)
+    status_pill(d, x, source_y - 4, item["status"], size=8, height=16, pad=8, right=x + w - pad)
+
+
+def draw_grid_card(d, item, number, x, y, w, art_h, total_h):
+    rgb = region_color(item["region"])
+    d.rectangle((x, y, x + w, y + total_h), fill=WHITE, outline=RULE, width=1)
+    draw_grid_art(d._image, x, y, w, art_h, item["art"], rgb)
+    d.rectangle((x, y, x + w, y + art_h), outline=NAVY, width=1)
+    d.ellipse((x + 5, y + 5, x + 20, y + 20), fill=rgb, outline=WHITE, width=2)
+    d.text((x + 12.5, y + 6.5), str(number), font=font(SANS_BOLD, 8), fill=WHITE, anchor="ma")
+    d.rectangle((x, y + art_h, x + w, y + art_h + 3), fill=rgb)
+    ty = y + art_h + 4
+    d.text((x + 6, ty), item["kicker"].split("·")[0].strip(), font=font(SANS_COND, 7.5),
+           fill=shade(rgb, 0.24))
+    status_pill(d, x, ty - 1, item["status"], size=7, height=14, pad=6, right=x + w - 5)
+    ty += 11
+    lines = wrap(d, item["headline"], SERIF_BOLD, 12, w - 12, 2)
+    if len(lines) > 2:
+        lines = wrap(d, item["headline"], SERIF_BOLD, 11, w - 12, 2)
+    paragraph(d, lines, (x + 6, ty), SERIF_BOLD, 12 if len(lines) <= 2 else 11, INK, 12)
+    ty += len(lines) * 12 + 1
+    deck_size = 9.5
+    deck_lines = wrap(d, item["deck"], SANS_COND, deck_size, w - 12, 2)
+    while (len(deck_lines) * 10 > y + total_h - 20 - ty) and deck_size > 7.5:
+        deck_size -= 0.5
+        deck_lines = wrap(d, item["deck"], SANS_COND, deck_size, w - 12, 2)
+    paragraph(d, deck_lines, (x + 6, ty), SANS_COND, deck_size, (70, 63, 54), 10)
+    source_y = y + total_h - 8
+    d.line((x + 6, source_y - 3, x + w - 6, source_y - 3), fill=RULE, width=1)
+    d.text((x + 6, source_y), item["source"], font=font(SANS_COND, 6.5), fill=MUTED)
 def draw_masthead(d, data):
     d.rectangle((0, 0, W, 24), fill=NAVY_DEEP)
     d.text((20, 8), "THE WORLD IN ONE DAY", font=font(SANS_BOLD, 8), fill=WHITE)
@@ -590,14 +791,14 @@ def draw_masthead(d, data):
     d.rectangle((20, 31, 65, 35), fill=RED_BRIGHT)
     d.text((74, 27), "ONE PAGE  ·  ONE DAY  ·  EVERY STORY THAT MATTERED", font=font(SANS_BOLD, 7), fill=MUTED)
     d.text((950, 27), "N° 27", font=font(SERIF_BOLD, 11), fill=RED)
-    date_ft = font(SERIF_BLACK, 84)
-    d.text((20, 39), data["edition"]["date"], font=date_ft, fill=INK)
-    d.rectangle((20, 141, 150, 144), fill=RED)
-    d.rectangle((155, 141, 1004, 144), fill=NAVY)
+    date_ft = font(SERIF_BLACK, 76)
+    d.text((20, 46), data["edition"]["date"], font=date_ft, fill=INK)
+    d.rectangle((20, 146, 150, 149), fill=RED)
+    d.rectangle((155, 146, 1004, 149), fill=NAVY)
     deck_ft = font(SERIF_DECK, 15)
     deck = data["edition"]["deck"]
     tw = d.textlength(deck, font=deck_ft)
-    d.text(((W - tw) / 2, 151), deck, font=deck_ft, fill=RED)
+    d.text(((W - tw) / 2, 155), deck, font=deck_ft, fill=RED)
     x = 20
     for region, count, color in data["regions"]:
         label = f"{region} {count}"
@@ -609,31 +810,38 @@ def draw_timeline(d, data):
     d.rectangle((0, 209, W, 245), fill=NAVY_DEEP)
     d.text((20, 219), "THE DAY IN UTC", font=font(SANS_BOLD, 8), fill=(122, 196, 214))
     x = 115
-    for i, (stamp, label) in enumerate(data["edition"]["timeline"]):
+    stamp_ft = font(SANS_BOLD, 8)
+    label_ft = font(SANS, 8)
+    widths = [d.textlength(stamp, font=stamp_ft) + 6 + d.textlength(label, font=label_ft)
+              for stamp, label in data["edition"]["timeline"]]
+    gap = (W - 30 - x - sum(widths)) / (len(widths) - 1)
+    for i, ((stamp, label), width) in enumerate(zip(data["edition"]["timeline"], widths)):
         d.text((x, 219), stamp, font=font(SANS_BOLD, 8), fill=(247, 194, 88))
         d.text((x + 33, 219), label, font=font(SANS, 8), fill=WHITE)
-        x += 33 + d.textlength(label, font=font(SANS, 8)) + 25
-        if i < 3:
-            d.ellipse((x - 15, 222, x - 11, 226), fill=(122, 196, 214))
+        x += width
+        if i < len(widths) - 1:
+            d.ellipse((x + gap / 2 - 2, 222, x + gap / 2 + 2, 226), fill=(122, 196, 214))
+            x += gap
 
 
 def draw_numbers(d, data, x, y, w, h):
     d.rectangle((x, y, x + w, y + h), fill=NAVY_DEEP)
     d.rectangle((x, y + 7, x + w, y + 11), fill=RED_BRIGHT)
     d.text((x + 12, y + 22), "THE DAY IN NUMBERS", font=font(SERIF_BOLD, 20), fill=WHITE)
-    d.text((x + 12, y + 44), "SIX FIGURES FROM THE FRIDAY FILE", font=font(SANS_BOLD, 6), fill=(153, 193, 210))
-    d.line((x + 12, y + 55, x + w - 12, y + 55), fill=(58, 84, 103), width=1)
-    row_h = (h - 71) / 6
+    d.text((x + 12, y + 45), "SIX FIGURES FROM THE FRIDAY FILE", font=font(SANS_BOLD, 6.5), fill=(153, 193, 210))
+    d.line((x + 12, y + 58, x + w - 12, y + 58), fill=(58, 84, 103), width=1)
+    row_h = (h - 66) / 6
     for i, (number, label) in enumerate(data["numbers"]):
-        yy = y + 69 + i * row_h
-        size = 27
-        while size > 19 and d.textlength(number, font=font(SANS_BOLD, size)) > w - 28:
+        yy = y + 65 + i * row_h
+        size = 20
+        while size > 17 and d.textlength(number, font=font(SANS_BOLD, size)) > w - 28:
             size -= 1
         d.text((x + 12, yy - 1), number, font=font(SANS_BOLD, size), fill=(248, 195, 86))
         label_lines = wrap(d, label, SANS, 8, w - 28, 2)
-        paragraph(d, label_lines, (x + 12, yy + size), SANS, 8, WHITE, 11)
+        paragraph(d, label_lines, (x + 12, yy + 18), SANS, 8, WHITE, 10.5)
         if i < 5:
-            d.line((x + 12, yy + row_h - 1, x + w - 12, yy + row_h - 1), fill=(47, 72, 91), width=1)
+            rule_y = yy + 31
+            d.line((x + 12, rule_y, x + w - 12, rule_y), fill=(47, 72, 91), width=1)
 
 
 def draw_map_polygon(d, points, base):
@@ -644,89 +852,48 @@ def draw_map_polygon(d, points, base):
     bottom = max(p[1] for p in points)
     for offset in range(16, int(right - left), 16):
         d.line((left + offset, top, left + offset - 16, bottom), fill=shade(base, 0.09), width=1)
-def draw_map(d, data, x=20, y=710, w=478, h=170):
+def draw_map(d, data, x=642, y=799, w=362, h=137):
     d.rounded_rectangle((x, y, x + w, y + h), radius=3, fill=(250, 244, 231), outline=NAVY, width=2)
-    d.text((x + 12, y + 10), "WHERE IT HAPPENED", font=font(SERIF_BOLD, 18), fill=NAVY)
-    d.text((x + w - 12, y + 14), "NUMBERED PINS", font=font(SANS_BOLD, 6), fill=MUTED, anchor="ra")
-    mx, my, mw, mh = x + 10, y + 31, w - 20, 105
-    water = tint((33, 107, 157), 0.55)
-    d.rectangle((mx, my, mx + mw, my + mh), fill=water)
-    for px in range(mx + 17, mx + mw, 38):
-        d.arc((px, my + 65, px + 22, my + 77), 190, 350, fill=tint((33, 107, 157), 0.72), width=1)
-    d.polygon([(mx, my + 44), (mx + 22, my + 40), (mx + 43, my + 52), (mx + 26, my + 63),
-               (mx, my + 61)], fill=(137, 160, 164))
-    d.polygon([(mx + 20, my + 84), (mx + 29, my + 76), (mx + 45, my + 81), (mx + 34, my + 94),
-               (mx + 15, my + 97)], fill=(137, 160, 164))
-    na_points = [(mx + 2, my + 8), (mx + 42, my + 3), (mx + 76, my + 7), (mx + 92, my + 17),
-                 (mx + 73, my + 29), (mx + 86, my + 39), (mx + 60, my + 49), (mx + 65, my + 58),
-                 (mx + 45, my + 62), (mx + 36, my + 53), (mx + 17, my + 41), (mx + 23, my + 30),
-                 (mx + 8, my + 23)]
-    draw_map_polygon(d, na_points, (194, 158, 92))
-    sa_points = [(mx + 81, my + 63), (mx + 116, my + 60), (mx + 133, my + 73), (mx + 121, my + 92),
-                 (mx + 104, my + 104), (mx + 91, my + 96), (mx + 86, my + 79)]
-    draw_map_polygon(d, sa_points, (181, 144, 80))
-    eu_points = [(mx + 178, my + 17), (mx + 201, my + 15), (mx + 221, my + 21), (mx + 211, my + 30),
-                 (mx + 188, my + 28), (mx + 177, my + 23)]
-    draw_map_polygon(d, eu_points, (205, 166, 97))
-    af_points = [(mx + 170, my + 33), (mx + 215, my + 31), (mx + 238, my + 42), (mx + 231, my + 68),
-                 (mx + 210, my + 90), (mx + 186, my + 77), (mx + 175, my + 56)]
-    draw_map_polygon(d, af_points, (218, 175, 92))
-    me_points = [(mx + 225, my + 37), (mx + 246, my + 35), (mx + 260, my + 44), (mx + 249, my + 49),
-                 (mx + 230, my + 46)]
-    draw_map_polygon(d, me_points, (201, 147, 71))
-    asia_points = [(mx + 223, my + 12), (mx + 274, my + 5), (mx + 328, my + 10), (mx + 385, my + 5),
-                   (mx + 447, my + 13), (mx + 458, my + 29), (mx + 415, my + 39), (mx + 351, my + 35),
-                   (mx + 312, my + 47), (mx + 296, my + 42), (mx + 269, my + 51), (mx + 250, my + 37),
-                   (mx + 230, my + 25)]
-    draw_map_polygon(d, asia_points, (185, 154, 93))
-    au_points = [(mx + 386, my + 67), (mx + 424, my + 60), (mx + 454, my + 68), (mx + 442, my + 88),
-                 (mx + 407, my + 91), (mx + 384, my + 78)]
-    draw_map_polygon(d, au_points, (174, 140, 77))
-    d.polygon([(mx + 391, my + 59), (mx + 396, my + 56), (mx + 400, my + 61), (mx + 396, my + 64)],
-              fill=(180, 147, 82))
-    label_positions = {
-        "NORTH AMERICA": (52, 87), "ATLANTIC": (139, 88), "EUROPE": (175, 8),
-        "AFRICA": (238, 85), "MIDDLE EAST": (342, 71), "ASIA": (300, 6),
-        "PACIFIC": (409, 90), "OCEANIA": (409, 99),
-    }
-    for label, _lx, _ly in data["map_labels"]:
-        lx, ly = label_positions[label]
-        d.text((mx + lx, my + ly), label, font=font(SANS_BOLD, 6), fill=(55, 98, 116))
-    locations = {
-        1: (252, 54), 2: (52, 18), 3: (230, 42), 4: (418, 22), 5: (348, 52),
-        6: (370, 36), 7: (386, 20), 8: (432, 50), 9: (285, 56), 10: (400, 36),
-        11: (72, 44), 12: (352, 22), 13: (322, 60),
-    }
-    for number, label in data["map_pins"]:
-        px, py = locations[number]
+    d.text((x + 9, y + 4), "WHERE IT HAPPENED", font=font(SERIF_BOLD, 14), fill=NAVY)
+    d.text((x + w - 8, y + 5), "NUMBERED PINS", font=font(SANS_BOLD, 6), fill=MUTED, anchor="ra")
+    mx, my, mw, mh = x + 7, y + 19, w - 14, h - 24
+    d.rectangle((mx, my, mx + mw, my + mh), fill=tint((33, 107, 157), 0.62))
+    for px in range(mx + 12, mx + mw - 8, 28):
+        d.arc((px, my + 30, px + 19, my + 38), 190, 350, fill=tint((33, 107, 157), 0.78), width=1)
+    d.polygon([(mx, my + 28), (mx + 35, my + 12), (mx + 74, my + 17), (mx + 56, my + 40),
+               (mx + 68, my + 61), (mx + 34, my + 68), (mx, my + 60)], fill=(191, 166, 109))
+    d.polygon([(mx + 35, my + 66), (mx + 58, my + 60), (mx + 72, my + mh), (mx + 40, my + mh)],
+              fill=(186, 160, 101))
+    d.polygon([(mx + 118, my + 10), (mx + 200, my + 2), (mx + mw, my + 8), (mx + mw, my + 60),
+               (mx + 240, my + 92), (mx + 150, my + 90), (mx + 118, my + 55)], fill=(184, 154, 94))
+    d.polygon([(mx + mw - 14, my + 60), (mx + mw + 2, my + 54), (mx + mw + 6, my + mh),
+               (mx + mw - 4, my + mh)], fill=(176, 145, 82))
+    d.polygon([(mx + mw - 17, my + mh - 7), (mx + mw - 5, my + mh - 12), (mx + mw + 7, my + mh - 5),
+               (mx + mw - 2, my + mh)], fill=(176, 145, 82))
+    # All 13 pins directly on the map (no inset box): Europe cluster 4-7,10,12
+    # sits on the right landmass, like #1. Pin centres are >=21px apart.
+    pins = {1: (178, 42), 2: (58, 32), 3: (178, 68), 4: (228, 14), 5: (250, 14),
+            6: (272, 14), 7: (228, 36), 8: (256, 58), 9: (132, 62), 10: (250, 36),
+            11: (58, 56), 12: (272, 36), 13: (212, 78)}
+    pin_regions = {item[0]: item[1] for item in data["map_pin_regions"]}
+    for number, (px, py) in pins.items():
         cx, cy = mx + px, my + py
-        d.ellipse((cx - 8, cy - 8, cx + 8, cy + 8), fill=RED, outline=WHITE, width=2)
-        d.ellipse((cx - 3, cy + 8, cx + 3, cy + 13), fill=RED)
-        d.text((cx, cy - 4), str(number), font=font(SANS_BOLD, 8), fill=WHITE, anchor="ma")
-        if number == 1:
-            d.text((cx, cy + 14), label.upper(), font=font(SANS_BOLD, 6), fill=NAVY,
-                   anchor="ma", stroke_width=2, stroke_fill=WHITE)
-        elif number == 3:
-            d.text((cx + 14, cy - 11), label.upper(), font=font(SANS_BOLD, 6), fill=NAVY,
-                   anchor="la", stroke_width=2, stroke_fill=WHITE)
-    d.ellipse((mx + mw - 22, my + mh - 22, mx + mw - 22 + 16, my + mh - 22 + 16), fill=(251, 239, 219))
-    d.text((mx + mw - 14, my + mh - 19), "N", font=font(SANS_BOLD, 6), fill=NAVY, anchor="ma")
-    d.polygon([(mx + mw - 13, my + mh - 16), (mx + mw - 10, my + mh - 10), (mx + mw - 16, my + mh - 10)], fill=RED)
-    ix, iy, iw, ih = x + w - 183, y + h - 47, 171, 38
-    d.rectangle((ix, iy, ix + iw, iy + ih), fill=(253, 247, 232), outline=RED, width=2)
-    d.rectangle((ix, iy, ix + 77, iy + 13), fill=RED)
-    d.text((ix + 5, iy + 4), "EUROPE INSET", font=font(SANS_BOLD, 6), fill=WHITE)
-    d.rectangle((ix + 5, iy + 16, ix + iw - 5, iy + ih - 4), fill=(202, 228, 235))
-    d.polygon([(ix + 8, iy + 22), (ix + 37, iy + 17), (ix + 57, iy + 21), (ix + 44, iy + 33),
-               (ix + 15, iy + 32)], fill=(137, 173, 149))
-    d.polygon([(ix + 49, iy + 17), (ix + 67, iy + 19), (ix + 61, iy + 33), (ix + 46, iy + 29)],
-              fill=(155, 184, 153))
-    for number, dx, dy in ((12, 30, 22), (6, 52, 27), (7, 74, 22), (10, 96, 27), (4, 118, 22),
-                            (5, 140, 27)):
-        d.ellipse((ix + dx - 5, iy + dy - 5, ix + dx + 5, iy + dy + 5), fill=RED, outline=WHITE, width=1)
-        d.text((ix + dx, iy + dy - 3), str(number), font=font(SANS_BOLD, 5), fill=WHITE, anchor="ma")
-    d.text((x + 11, y + h - 23), "Pin size not to scale", font=font(SANS, 5), fill=MUTED)
-    d.text((x + 11, y + h - 15), "Letter and number codes refer to story number.", font=font(SANS, 5), fill=MUTED)
+        color = region_color(pin_regions[number])
+        d.polygon([(cx - 5, cy + 7), (cx + 5, cy + 7), (cx, cy + 14)], fill=color)
+        d.ellipse((cx - 9, cy - 9, cx + 9, cy + 9), fill=color, outline=WHITE, width=2)
+        d.text((cx, cy - 4.5), str(number), font=font(SANS_BOLD, 8), fill=WHITE, anchor="ma")
+    d.text((mx + 125, my + 38), "KUWAIT", font=font(SANS_BOLD, 8), fill=NAVY,
+           stroke_width=2, stroke_fill=WHITE)
+    d.text((mx + 192, my + 64), "GAZA", font=font(SANS_BOLD, 8), fill=NAVY,
+           stroke_width=2, stroke_fill=WHITE)
+    d.text((mx + 170, my + 10), "EUROPE", font=font(SANS_BOLD, 8), fill=(55, 98, 116))
+    d.text((mx + 225, my + 110), "ASIA", font=font(SANS_BOLD, 8), fill=(55, 98, 116))
+    d.text((mx + 78, my + 55), "AFRICA", font=font(SANS_BOLD, 8), fill=(55, 98, 116))
+    d.text((mx + 140, my + 115), "OCEANIA", font=font(SANS_BOLD, 8), fill=(55, 98, 116))
+    d.text((mx + 95, my + 95), "ATLANTIC", font=font(SANS_BOLD, 8), fill=(55, 98, 116))
+    d.ellipse((mx + mw - 24, my + mh - 24, mx + mw - 8, my + mh - 8), fill=(251, 239, 219))
+    d.text((mx + mw - 16, my + mh - 21), "N", font=font(SANS_BOLD, 9), fill=NAVY, anchor="ma")
+    d.text((x + 9, y + h - 9), "Pin size not to scale", font=font(SANS, 5.5), fill=MUTED)
 
 
 def tail_region(kicker):
@@ -740,72 +907,97 @@ def tail_region(kicker):
     }.get(city, "WORLD")
 
 
-def draw_tail(d, data, x, y, w=474, h=160):
-    d.text((x, y + 1), "ALSO ON FRIDAY 27 NOVEMBER — 23 MORE STORIES", font=font(SERIF_BOLD, 16), fill=INK)
-    d.rectangle((x, y + 22, x + w, y + 24), fill=NAVY)
-    col_w = 236
-    gap = 16
-    start_y = y + 29
-    prev_bottom = None
-    for i, (kicker, headline) in enumerate(data["tail"], start=14):
-        col = 0 if i <= 25 else 1
-        idx = i - 14 if col == 0 else i - 26
-        cx = x + col * (col_w + gap)
-        cy = start_y + round(idx * 10.2)
-        color = region_color(tail_region(kicker))
-        number_ft = font(SANS_COND, 8 if i in (19, 31) else 9)
-        kicker_ft = font(SANS_COND, 5 if i in (19, 22, 23, 24, 25) else 6)
-        headline_ft = font(SANS_COND, 7 if i in (24, 25) else 8)
-        d.text((cx, cy), f"{i:02d}", font=number_ft, fill=color)
-        d.text((cx + 19, cy), kicker, font=kicker_ft, fill=color)
-        head_x = cx + 19 + round(d.textlength(kicker, font=kicker_ft)) + 4
-        room = cx + col_w - head_x - 6
-        label = headline
-        ellipsis_w = d.textlength("…", font=headline_ft) if d.textlength(label, font=headline_ft) > room else 0
-        while room > 10 and d.textlength(label, font=headline_ft) + ellipsis_w > room:
-            label = label[:-1]
-        if label != headline:
-            label = label.rstrip(" ,;") + "…"
-        ink_top = min(d.textbbox((cx, cy), f"{i:02d}", font=number_ft)[1],
-                      d.textbbox((cx + 19, cy), kicker, font=kicker_ft)[1],
-                      d.textbbox((head_x, cy), label, font=headline_ft)[1])
-        if prev_bottom is not None and col == 0 and cy + ink_top <= prev_bottom:
-            cy = prev_bottom - ink_top + 1
-        d.text((head_x, cy), label, font=headline_ft, fill=INK)
-        prev_bottom = max(d.textbbox((cx, cy), f"{i:02d}", font=number_ft)[3],
-                          d.textbbox((cx + 19, cy), kicker, font=kicker_ft)[3],
-                          d.textbbox((head_x, cy), label, font=headline_ft)[3])
+def draw_tail(d, data, x, y, w=674, h=160):
+    d.text((x, y), "ALSO ON FRIDAY 27 NOVEMBER — 23 MORE STORIES, BY REGION",
+           font=font(SERIF_BOLD, 16), fill=INK)
+    d.rectangle((x, y + 20, x + w, y + 22), fill=NAVY)
+    rows = [(n, k, h, r) for n, (k, h, r) in enumerate(data["tail"], start=14)]
+    region_order = [region for region, _count, _color in data["regions"]]
+    grouped = []
+    for region in region_order:
+        grouped.extend(row for row in rows if row[3] == region)
+    blocks = []
+    for row in grouped:
+        if not blocks or blocks[-1][0] != row[3]:
+            blocks.append([row[3], []])
+        blocks[-1][1].append(row)
+    grouped_rows = [row for block in blocks for row in block[1]]
+    columns = [grouped_rows[:9], grouped_rows[9:18], grouped_rows[18:]]
+    widths = [222, 222, 214]
+    for ci, column in enumerate(columns):
+        cx = x + sum(widths[:ci]) + ci * 8
+        col_w = widths[ci]
+        region = column[0][3]
+        cy = y + 24
+        d.rectangle((cx, cy, cx + 4, cy + 8), fill=region_color(region))
+        previous_region = None
+        for number, kicker, headline, row_region in column:
+            color = region_color(row_region)
+            if previous_region is not None and row_region != previous_region:
+                d.rectangle((cx, cy, cx + col_w - 5, cy), fill=color)
+            previous_region = row_region
+            kicker_ft = font(SANS_COND, 5.8)
+            number_ft = font(SANS_COND, 10)
+            head_size = 7.2
+            badge_text = str(number)
+            badge_w = round(d.textlength(badge_text, font=number_ft)) + 8
+            d.rounded_rectangle((cx + 6, cy, cx + 6 + badge_w, cy + 13), radius=2, fill=color)
+            d.text((cx + 10, cy + 1), badge_text, font=number_ft, fill=WHITE, anchor="ma")
+            kx = cx + 6 + badge_w + 3
+            city = kicker.split("·")[0].strip()
+            d.text((kx, cy + 4), city, font=kicker_ft, fill=color)
+            head_x = kx + round(d.textlength(city, font=kicker_ft)) + 4
+            head_y = cy + 3
+            label = headline
+            room = cx + col_w - 5 - head_x
+            while head_size > 5.8 and d.textlength(label, font=font(SANS_COND, head_size)) > room:
+                head_size -= 0.2
+            d.text((head_x, head_y), label, font=font(SANS_COND, head_size), fill=INK)
+            cy += 15
 
 
 def draw_date_check(d, data, x, y, w, h):
     d.rectangle((x, y, x + w, y + h), fill=(252, 246, 234), outline=RED, width=3)
-    d.rectangle((x, y, x + 100, y + h), fill=(252, 236, 225))
-    d.line((x + 100, y, x + 100, y + h), fill=RED, width=2)
-    d.text((x + 12, y + 15), "DATE", font=font(SERIF_BLACK, 19), fill=RED)
-    d.text((x + 11, y + 37), "CHECK", font=font(SERIF_BLACK, 19), fill=RED)
-    d.text((x + 11, y + 64), "27/11/2026", font=font(SANS_BOLD, 8), fill=NAVY)
-    d.text((x + 119, y + 15), "Every story on this page happened on Friday 27 November 2026.",
-           font=font(SERIF_BOLD, 13), fill=INK)
-    d.text((x + 119, y + 36), "LEFT OUT (other days, deliberately omitted):", font=font(SANS_BOLD, 7), fill=MUTED)
-    xx = x + 119
-    yy = y + 48
-    per_row = 3
-    for index, item in enumerate(data["left_out"]):
-        if index and index % per_row == 0:
-            xx = x + 119
-            yy += 16
-        item_w = 253
-        d.rounded_rectangle((xx, yy, xx + item_w, yy + 13), radius=6, fill=WHITE, outline=RED, width=1)
-        d.text((xx + 7, yy + 3), item, font=font(SANS, 7), fill=(91, 63, 56))
-        xx += item_w + 5
-    d.text((x + 514, y + 13), "Sources: " + data["sources"], font=font(SANS, 7), fill=MUTED)
+    d.rectangle((x, y, x + 82, y + h), fill=(252, 236, 225))
+    d.line((x + 82, y, x + 82, y + h), fill=RED, width=2)
+    d.text((x + 7, y + 3), "DATE", font=font(SERIF_BLACK, 13), fill=RED)
+    d.text((x + 7, y + 16), "CHECK", font=font(SERIF_BLACK, 13), fill=RED)
+    d.text((x + 90, y + 3), "Every story on this page happened on Friday 27 November 2026.",
+           font=font(SERIF_BOLD, 8.5), fill=INK)
+    intro = "Left out, from an earlier day:  "
+    intro_ft = font(SANS_BOLD, 7)
+    d.text((x + 90, y + 15), intro, font=intro_ft, fill=RED)
+    body = "  ·  ".join(data["left_out"])
+    body_ft = font(SANS, 7)
+    body_w = (x + w - 10) - (x + 90 + d.textlength(intro, font=intro_ft))
+    lines = wrap(d, body, SANS, 7, body_w, 2)
+    paragraph(d, lines, (x + 90 + d.textlength(intro, font=intro_ft), y + 15), SANS, 7,
+              (91, 63, 56), 10)
+    d.text((x + w - 10, y + 3), "Sources: " + data["sources"], font=font(SANS, 6),
+           fill=MUTED, anchor="ra")
 
 def draw_footer(d, data):
-    d.rectangle((0, 978, W, 1000), fill=NAVY_DEEP)
-    d.text((20, 988), "FRIDAY 27 NOVEMBER 2026  ·  36 STORIES  ·  7 REGIONS", font=font(SANS_BOLD, 7), fill=WHITE)
-    d.text((1004, 988), "THE WORLD IN ONE DAY", font=font(SANS_BOLD, 7), fill=WHITE, anchor="ra")
-    d.rectangle((0, 1001, W, 1002), fill=RED)
-    d.text((512, 1009), "ONE PAGE  ·  ONE DAY  ·  EVERY STORY THAT MATTERED", font=font(SANS, 6), fill=MUTED, anchor="ma")
+    d.rectangle((0, 982, W, 1009), fill=NAVY_DEEP)
+    x = 20
+    d.text((x, 985), "HOW SURE:  ", font=font(SANS_BOLD, 7.5), fill=WHITE)
+    x += d.textlength("HOW SURE:  ", font=font(SANS_BOLD, 8))
+    for label, desc in (("OFFICIAL", "an authority's own word or count"),
+                        ("REPORTED", "carried by named outlets"),
+                        ("ON RECORD", "a named person said it"),
+                        ("CLAIM", "one side's word, unverified")):
+        d.text((x, 985), label, font=font(SANS_BOLD, 7.5), fill=PILL[label])
+        x += d.textlength(label, font=font(SANS_BOLD, 7.5)) + 3
+        d.text((x, 985), desc, font=font(SANS, 7.5), fill=WHITE)
+        x += d.textlength(desc, font=font(SANS, 7.5)) + 7
+        if label != "CLAIM":
+            d.text((x - 3, 984), "·", font=font(SANS_BOLD, 7.5), fill=(140, 169, 188))
+            x += 5
+    d.rectangle((0, 1008, W, 1009), fill=RED)
+    d.text((20, 1009), "FRIDAY 27 NOVEMBER 2026  ·  36 STORIES  ·  9 REGIONS  ·  28 FIELDS",
+           font=font(SANS_BOLD, 6.5), fill=NAVY)
+    d.text((1004, 1009), "All 36 stories: Fri 27 Nov 2026, UTC. Drawn scenes, not photos.",
+           font=font(SANS, 6.5), fill=MUTED, anchor="ra")
+    d.text((512, 1013), "ONE PAGE  ·  ONE DAY  ·  EVERY STORY THAT MATTERED", font=font(SANS, 7.5), fill=MUTED, anchor="ma")
 
 
 def render():
@@ -815,11 +1007,11 @@ def render():
     draw_masthead(d, data)
     draw_timeline(d, data)
 
-    hero_y = 259
+    hero_y = 251
     hero_gap = 11
     hero_w = 208
-    art_h = 126
-    hero_h = 303
+    art_h = 124
+    hero_h = 282
     for index, hero in enumerate(data["heroes"]):
         x = 20 + index * (hero_w + hero_gap)
         draw_hero_page(img, d, hero, x, hero_y, hero_w, art_h, hero_h)
@@ -828,31 +1020,21 @@ def render():
     nx = 20 + 3 * (hero_w + hero_gap)
     draw_numbers(d, data, nx, hero_y, W - 20 - nx, hero_h)
 
-    grid_y = 570
-    grid_gap = 11
-    grid_w = 191
-    grid_h = 76
-    row_stride = 80
+    grid_y = 542
+    grid_gap = 8
+    grid_w = 190
+    grid_h = 117
+    row_stride = 121
     for i, item in enumerate(data["grid"]):
         col, row = i % 5, i // 5
         x = 20 + col * (grid_w + grid_gap)
         y = grid_y + row * row_stride
-        draw_grid_art(img, x, y, grid_w, 25, item["art"], region_color(item["region"]))
-        d.rectangle((x, y, x + grid_w, y + 25), outline=NAVY, width=1)
-        d.ellipse((x + 4, y + 4, x + 18, y + 18), fill=RED, outline=WHITE, width=2)
-        d.text((x + 11, y + 5.5), str(i + 4), font=font(SANS_BOLD, 8), fill=WHITE, anchor="ma")
-        d.rectangle((x, y + 25, x + grid_w, y + 29), fill=region_color(item["region"]))
-        ty = y + 32
-        d.text((x, ty), item["region"], font=font(SANS_BOLD, 7), fill=region_color(item["region"]))
-        ty += 8
-        lines = wrap(d, item["headline"], SERIF_BOLD, 12, grid_w - 1, 2)
-        paragraph(d, lines, (x, ty), SERIF_BOLD, 12, INK, 13)
-        d.line((x, y + grid_h, x + grid_w, y + grid_h), fill=RULE, width=1)
+        draw_grid_card(d, item, i + 4, x, y, grid_w, 48, grid_h)
 
-    map_y = 730
-    draw_map(d, data, 20, map_y, 462, 152)
-    draw_tail(d, data, 494, map_y, 490, 152)
-    draw_date_check(d, data, 20, 889, 984, 73)
+    tail_y = 786
+    draw_tail(d, data, 20, tail_y, 674, 160)
+    draw_map(d, data, 710, 786, 294, 160)
+    draw_date_check(d, data, 20, 950, 984, 30)
     draw_footer(d, data)
     img.save(OUT_PATH, format="PNG", optimize=False, compress_level=6)
 
